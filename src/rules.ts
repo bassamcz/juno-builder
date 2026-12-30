@@ -46,6 +46,8 @@ export function mend(html: string) {
   const near = (name: string, all: string[]) => { const w = name.split("-").filter((x) => !/^(\d+|circle|square|round|line|icon)$/.test(x)); return all.map((n) => { const has = n.split("-"); return [n, w.filter((x) => has.includes(x)).length / Math.max(w.length, has.length)] as const; }).filter(([, s]) => s >= .5).sort((a, b) => b[1] - a[1])[0]?.[0]; };
   const subject = (name: string) => { const w = name.split("-").filter((x) => x.length > 3); return Object.entries(PHOTOS).find(([, [, words]]) => words && w.some((x) => new RegExp(`\\b${x}s?\\b`).test(words)))?.[0]; };
   if (!/dataset\.i\b/.test(html)) html = html.replace(/<button([^<>]*?) data-i="([^"<>]+)"([^<>]*)>/g, '<button$1$3><i data-i="$2"></i>'); // an icon sits in its button, it is not the button
+  const worn = html.replace(/<style[\s\S]*?<\/style>/g, ""), has = (text: string, name: string) => new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(text);
+  html = html.replace(/<style[\s\S]*?<\/style>/g, (css) => css.replace(/(^|[{},>])(\s*)\.([\w-]+)(?=\s+(?:>\s*)?[.#])/g, (all, before, gap, name) => has(worn, name) || has(KIT_CSS, name) ? all : `${before}${gap}.c`)); // styles hung on a class nobody wears: the component wears .c. Not for a bare tag, that would hit every icon and button
   return html.replace(FOUND, (all, a, b, icon) => { const name = a ?? b ?? icon; if (icon ? ICONS[name] || /^\d+$/.test(name) : PHOTOS[name]) return all; const to = near(name, Object.keys(icon ? ICONS : PHOTOS)) ?? (icon ? undefined : subject(name)); return to ? all.replace(name, () => to) : all; });
 }
 /** Changes the AI sent in place of the whole component. Each old part has to be there exactly once; spaces and line ends may differ. */
