@@ -13,6 +13,7 @@ import { fonts, around, page, screenOf, split, type Version } from "./frame";
 import { Fit, Stage, windowOf, type Size } from "./stage";
 import { extent, measure, screenFor, type Screen } from "./sketch";
 import * as store from "./store";
+import { Television } from "./tv";
 import type { Chat, Piece, Step, Turn } from "./store";
 
 // ---- addresses: # is home and a new chat, #c/<id> a chat, #p/<id> a finished piece to remix
@@ -233,6 +234,7 @@ function Home({ send }: { send: (text: string) => void }) {
   return <div className="home">
     <div className="sky" />
     <div className="hero"><h1>Build custom components.<span>Our references and rules, your AI.</span></h1><Composer at="" big hint="Describe a component" ideas={IDEAS} send={send} /></div>
+    <Television open={go} />
     <h2 id="featured">Featured</h2>
     <p>Open one to use it or remix it.</p>
     <div className="tray refs">{store.pieces.map((r) => <button key={r.id} onClick={() => go("p/" + r.id)}><img src={`thumbs/${r.id}.png?v=${PICTURES}`} alt="" loading="lazy" /><span><b>{r.title}</b>{r.purpose}</span></button>)}
