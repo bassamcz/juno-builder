@@ -205,8 +205,8 @@ function Workspace({ chat, piece, send }: { chat?: Chat; piece?: Piece; send: (t
   const files = piece ? piece.files : version ? filesOf(version) : [], name = piece?.title ?? version?.name ?? "";
   const from = piece ?? store.pieces.find((p) => p.id === chat?.remix);
   const drawing = busy && turn!.version === undefined, step = turn?.steps.at(-1);
-  const seen = (drawing && store.draft(chat!.id)) || version, natural = seen ? screenOf(seen) : chat && !from ? screenFor(turn?.ask ?? "") : "part";
-  const [pick, setPick] = useState<Screen | null>(null), [own, setOwn] = useState<Size>(), screen = pick ?? natural, size = windowOf(screen, own, seen?.kit && natural === "phone");
+  const seen = (drawing && store.draft(chat!.id)) || version, natural = seen ? screenOf(seen) : chat && !from && screenFor(turn?.ask ?? "") !== "phone" ? screenFor(turn?.ask ?? "") : "part";
+  const [pick, setPick] = useState<Screen | null>(null), [own, setOwn] = useState<Size>(), screen = pick ?? natural, size = windowOf(screen, own);
   useEffect(() => setPick(null), [natural]);
   return <div className="work" data-view={view}>
     <section className="card side" aria-label="Chat">

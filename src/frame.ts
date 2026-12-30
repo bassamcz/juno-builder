@@ -81,7 +81,7 @@ ${p.kit.js ? `<script>\n${p.kit.js}\n</script>\n` : ""}${p.js ? `<script>\n${p.j
 function watch(token: string, press: boolean, measure: (d: Document) => unknown) {
   const problems: { plain: string; fix: string }[] = [];
   const add = (plain: string, fix: string) => { if (problems.length < 10 && !problems.some((p) => p.fix === fix)) problems.push({ plain, fix }); };
-  addEventListener("error", (e) => /-extension:/.test(e.filename) || add("a script error", `Script error: ${e.message || "a resource failed to load"}`));
+  addEventListener("error", (e) => /-extension:/.test(e.filename) || /^ResizeObserver loop/.test(e.message) || add("a script error", `Script error: ${e.message || "a resource failed to load"}`));
   addEventListener("unhandledrejection", (e) => add("a script error", `Promise rejected: ${e.reason?.message ?? e.reason}`));
   addEventListener("securitypolicyviolation", (e) => /^photo/.test(e.blockedURI) || e.effectiveDirective === "font-src" || add("something that does not work on its own", e.effectiveDirective === "form-action" ? "A form was sent away from the page. Call preventDefault on submit." : `It tried to load ${e.blockedURI}. Nothing may be loaded from outside.`));
   document.addEventListener("click", (e) => { if ((e.target as Element).closest?.("a[href]")) e.preventDefault(); }); // a link would open a page inside the frame
@@ -238,6 +238,9 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
         const r = el.getBoundingClientRect(), n = el.nextElementSibling?.getBoundingClientRect(), p = el.parentElement!.getBoundingClientRect();
         if (n && n.left >= r.right - 2 && n.top < r.bottom && r.height > p.height * .6 && p.bottom - r.bottom > 6) add("a photo that stops too early", `The photo ${called(el)} ends ${Math.round(p.bottom - r.bottom)} px above the bottom of its side. Beside other content on a wide screen it needs no height of its own: give it height:auto and align-self:stretch.`);
       }
+      const tag = made() && (made() as HTMLElement).innerText.match(/<\/?[a-z][a-z0-9]*[^<>]{0,60}>/i)?.[0];
+      if (tag) add("code showing as text", `"${tag}" can be read on the page. Set words with textContent or kit.roll, without tags in them.`);
+      for (const el of root.querySelectorAll(".bars")) if (vis(el) && !el.querySelector(":scope>.tip")) add("a chart with nothing in it", "The .bars box shows no bars, because it was filled by hand. Let the kit draw them: const b = kit.bars(el, { values: [120, 90, 160], labels: [\"Mon\", \"Tue\", \"Wed\"], show: (v) => \"€\" + v }).");
       if (made()) for (const el of root.querySelectorAll(".round,.row")) {
         if (!vis(el)) continue; const r = el.getBoundingClientRect(), kids = [...el.children].filter(vis).length;
         if (el.matches(".round") && Math.abs(r.width - r.height) > 3) add("a round button that is not round", `${called(el)} is ${Math.round(r.width)} by ${Math.round(r.height)} px. A .round keeps the same width and height: take away what stretches it.`);
@@ -285,7 +288,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
         i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true }));
       }
       const before = state(); form.requestSubmit(); await wait(200); pressed++;
-      if (state() === before && form.checkValidity() && !document.querySelector(".work,[aria-busy=true]")) add("a form that does nothing", "Sending the filled in form changes nothing. Show loading, then the done state.");
+      if (state() === before && form.checkValidity() && !document.querySelector(".work,[aria-busy=true]") && ![...document.querySelectorAll(".error,[role=alert]")].some((e) => vis(e) && text(e))) add("a form that does nothing", "Sending the filled in form changes nothing. Show loading, then the done state.");
       if (!document.hidden) { look("After sending the form"); await read("After sending the form"); }
     }
     parent.postMessage({ juno: token, problems, pressed, ...box }, "*");
@@ -300,7 +303,7 @@ export const live = (v: Version, token = "", press = false) => [...lent].reduce(
 
 /** Runs the component at phone size, presses everything and says what is wrong. A page is also seen at the size it is made for. */
 export async function check(v: Version, signal: AbortSignal): Promise<Report> {
-  const screen = screenOf(v), [phone, wide] = await Promise.all([run(v, signal, SIZES.phone), v.kit && screen === "phone" ? run(v, signal, [760, 900]) : (screen === "web" || screen === "tablet") && run(v, signal, SIZES[screen])]); // the phone also as people see it here, standing on its ground
+  const screen = screenOf(v), [phone, wide] = await Promise.all([run(v, signal, SIZES.phone), v.kit && /\bphone\b/.test(bareRoot(v.html)) ? run(v, signal, [760, 900]) : (screen === "web" || screen === "tablet") && run(v, signal, SIZES[screen])]); // the phone also as people see it here, standing on its ground
   if (wide) phone.problems.push(...wide.problems.filter((l) => !phone.problems.some((p) => p.plain === l.plain)));
   return phone;
 }

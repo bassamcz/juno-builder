@@ -58,10 +58,8 @@ function skeleton(canvas: HTMLCanvasElement) {
 }
 
 export type Size = [number, number];
-/** Room for a phone from the kit and the ground it stands on. */
-const STAND: Size = [600, 880];
 /** The size of the window it is shown in. A part gets one of 4 by 3 that grows with it. */
-export const windowOf = (screen: Screen, own?: Size, held?: boolean): Size => { if (held && screen === "phone") return STAND; if (screen !== "part") return SIZES[screen]; const h = Math.max(600, Math.min(960, Math.max((own?.[1] ?? 0) + 64, ((own?.[0] ?? 0) + 64) * 0.75))); return [Math.round(h * 4 / 3), Math.round(h)]; };
+export const windowOf = (screen: Screen, own?: Size): Size => { if (screen !== "part") return SIZES[screen]; const h = Math.max(600, Math.min(960, Math.max((own?.[1] ?? 0) + 64, ((own?.[0] ?? 0) + 64) * 0.75))); return [Math.round(h * 4 / 3), Math.round(h)]; };
 
 type FitProps = { size: Size; screen: Screen; moved: boolean; children?: ReactNode; at?: RefObject<HTMLDivElement | null> };
 /** A window with real measures in the middle of the room, as large as the room allows. On a phone the room itself is the window. */
@@ -99,7 +97,7 @@ export function Stage({ version, busy, caption, ask, like, size, screen, moved, 
   };
   const settled = (f: HTMLIFrameElement, places?: Bone[], own?: Size) => { // the frame has said where its parts are
     if (at.frame !== f) return;
-    if (!at.sized && own) { at.sized = true; onOwn(own); }
+    if (!at.sized && own) { at.sized = true; onOwn(at.shown?.kit && /<[a-z][^>]*class="c phone\b/.test(at.shown.html) ? [own[0], Math.min(own[1], 780)] : own); /* what scrolls inside it does not count */ }
     if (!at.ready) { at.ready = true; box.current?.querySelectorAll("iframe").forEach((x) => x !== f && x.remove()); if (at.shown) back(at.shown.background); }
     if (!at.bones) { f.className = ""; return; }
     if (places?.length && !at.bones.leaving()) { at.bones.aim(places, at.shown ? isDark(at.shown.background) : false); f.className = "under"; }

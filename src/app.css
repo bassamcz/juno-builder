@@ -25,9 +25,9 @@ nav i,.tools i{flex:1}
 /* home */
 nav.in{max-width:1288px;margin:0 auto;padding:0 24px}#app nav.in :is(.logo,.line){color:#fff}#app nav.in :is(.logo,.line):is(:hover,:focus-visible){color:#fff;background:#ffffff29}
 .home{max-width:1288px;margin:0 auto;padding:0 24px 96px}
-/* --h is the height of the picture, the television starts at 40% of it from the bottom: the box covers its top edge at every size */
+/* --h is the height of the picture, the television starts at 40% of it from the bottom: the box stands clear above it at every size */
 .home{--s:max(100dvh,640px);--h:max(42.87vw,min(var(--s),112vw))}
-.hero{display:flex;flex-direction:column;justify-content:flex-end;max-width:760px;min-height:calc(var(--s) - 56px);margin:0 auto 40px;padding-bottom:calc(var(--h)*.395);text-align:center;color:#fff}
+.hero{display:flex;flex-direction:column;justify-content:flex-end;max-width:760px;min-height:calc(var(--s) - 56px);margin:0 auto 40px;padding-bottom:calc(var(--h)*.435 + 20px);text-align:center;color:#fff}
 .home h1{margin-bottom:28px;font-size:40px;line-height:1.15;letter-spacing:-.035em;font-weight:600;text-wrap:balance}.home h1 span{display:block}
 .sky{position:absolute;z-index:-1;inset:0 0 auto;height:var(--s);pointer-events:none;background:#295b85}.sky::before{content:"";position:absolute;inset:auto 0 0;height:var(--h);max-height:100%;background:url(tv-lens.webp) 50% 100%/auto var(--h);animation:in 1s}.sky::after{content:"";position:absolute;inset:0;background:linear-gradient(#0a2f5c66,#0a2f5c62 calc(100% - var(--h)*.68),#0a2f5c00 calc(100% - var(--h)*.42))}
 .home h2{font-size:18px;letter-spacing:-.015em;font-weight:600;margin:0 12px;scroll-margin-top:24px}

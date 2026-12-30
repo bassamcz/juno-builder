@@ -8,21 +8,25 @@ export const PROMISES = ["Real photos, faces and icons", "Loading, error and don
 const FOUND = /photo:([\w-]+)|\bphoto\(["'`]([\w-]+)|data-i="([\w-]+)"/g;
 const SITE = () => new URL("photos/", location.href.split("#")[0]).href;
 export const photoUrl = (name: string) => PHOTOS[name] && `${SITE()}${name}.webp`;
+/** The kit draws a phone and asks for one. Here it is a component of the same shape: no device, no clock, as tall as what is in it. */
+const swap = (text: string, ...pairs: [string, string][]) => pairs.reduce((t, [a, b]) => { if (!t.includes(a)) throw new Error(`The design material changed: "${a.slice(0, 40)}" is gone`); return t.replace(a, () => b); }, text);
+const MOVES_JS = swap(KIT_JS, ['const t = document.createElement("div"); t.className = "clock"; t.innerHTML = STATUS; el.prepend(t); seen.observe(el);', 'setTimeout(() => el.style.setProperty("--tall", `${Math.min(780, el.offsetHeight)}px`), 60); seen.observe(el);'], ["text = String(text);", "text = String(text).replace(/<[^>]*>/g, \"\");"]); // it keeps the height it starts with, so a finished scene does not make it shrink
 /** What the kit does not have yet: dark, a drawn thing without a card around it, a button inside a field. */
-const MORE = `.c.part.bare{background:none;box-shadow:none;padding:0;border-radius:0}
+const MORE = `@media(min-width:561px){.c.phone{height:auto;min-height:var(--tall,0);max-height:780px;border-radius:32px;box-shadow:0 40px 80px -30px rgba(20,16,10,.35),0 8px 20px -10px rgba(20,16,10,.14)}.c.phone:has(>.sheet){min-height:max(var(--tall,0px),560px)}.c.phone>.view{flex:1 1 auto}.c.phone>.cover+.view:not(.over){padding-top:18px}.c.part .cover{border-radius:20px}.c.part>.stack{max-width:none!important}.c.phone:has(>.edge)>.cover>.words{top:20px}.c.phone:not(:has(>.cover)){padding-top:20px}}
+.c.part.bare{background:none;box-shadow:none;padding:0;border-radius:0}
 .c .chip.good{color:#0c6636}.c .chip.hot{color:color-mix(in srgb,var(--hot) 78%,#000)}
 .c.window:not(:has(>.side)){display:block;overflow:auto;scrollbar-width:none}
 .c.window:not(:has(>.side))>:first-child:not(:has(~:not(.sheet,.drawer,.scrim,.toast))){min-height:100%!important}
 .c .roll{gap:0}
 .c.phone>*{align-content:start}.c .seg{max-height:60px}
 .c>.cover[style*=height]{min-height:150px}
-.dark .input{background:var(--fill)}
+.dark .input{background:var(--fill)}.c.part.dark:not(.bare){box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.6)}@media(min-width:561px){.c.phone.dark{box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.6)}}
 .round.main{display:grid;flex:none;gap:0;padding:0;overflow:hidden}
 .with-icon{position:relative;display:block}.with-icon .input{padding-right:52px}.with-icon .round{position:absolute;right:4px;top:4px;background:none}
 .c.dark{--bg:#161616;--tray:#202020;--fill:#2b2b2b;--deep:#383838;--ink:#f3f3f2;--dim:#a6a6a3;--line:rgba(255,255,255,.09);--main:#f3f3f2!important;--on:#141414!important}
 .dark :is(.card,.lift,.side,.drawer,.pill){background:#262626}.dark .main{background:#111}.dark .side .item[aria-current],.dark .input:focus{background:#303030}.dark .seg.dark .pill{background:var(--main)}`;
 const blocks = (css: string) => { const out: string[] = []; let deep = 0, from = 0; for (let i = 0; i < css.length; i++) { if (css[i] === "{") deep++; else if (css[i] === "}" && !--deep) { out.push(css.slice(from, i + 1).trim()); from = i + 1; } } return out; };
-const BLOCKS = blocks(KIT_CSS + MORE), MOVES = new Set(KIT_JS.match(/[\w-]+/g));
+const BLOCKS = blocks(KIT_CSS + MORE), MOVES = new Set(MOVES_JS.match(/[\w-]+/g));
 
 /** What the AI wrote, without the kit in front of it. */
 export const bare = (html: string) => html.replace(/<(style|script) data-kit>[\s\S]*?<\/\1>\n?/g, "");
@@ -32,7 +36,7 @@ export function withKit(html: string) {
   const css = BLOCKS.filter((b) => b[0] === "@" || b.slice(0, b.indexOf("{")).replace(/:not\(.*?\)+/g, "").split(",").some((one) => [...one.matchAll(/\.([a-z][\w-]*)/g)].every(([, n]) => used.has(n) || MOVES.has(n))));
   const icons = Object.fromEntries([...Object.entries(ICONS).filter(([n]) => used.has(n)), ...named.filter((m) => m[3] && !ICONS[m[3]]).map((m) => [m[3], ["", 0]])]); // an unknown name draws nothing and stops nothing
   const photos = Object.fromEntries([...Object.keys(PHOTOS).filter((n) => used.has(n)).map((n) => [n, photoUrl(n)]), ...named.map((m) => m[1] ?? m[2]).filter((n) => n && !PHOTOS[n]).map((n) => [n, photoUrl("wall")])]);
-  return `<style data-kit>\n${css.join("\n")}\n</style>\n<script data-kit>\nconst PHOTOS = ${JSON.stringify(photos)}, ICONS = ${JSON.stringify(icons).replaceAll("</", "<\\/")};\n${KIT_JS}\n</script>\n${own}`;
+  return `<style data-kit>\n${css.join("\n")}\n</style>\n<script data-kit>\nconst PHOTOS = ${JSON.stringify(photos)}, ICONS = ${JSON.stringify(icons).replaceAll("</", "<\\/")};\n${MOVES_JS}\n</script>\n${own}`;
 }
 /** Photos and icons that do not exist, said once for each. */
 export const unknown = (html: string) => [...new Set([...bare(html).matchAll(FOUND)].flatMap((m) => m[3] ? (ICONS[m[3]] ? [] : [/^\d+$/.test(m[3]) ? "data-i is only for the name of an icon. Give your numbers another attribute, such as data-n." : `There is no icon called "${m[3]}". Take one from the list of icons.`]) : PHOTOS[m[1] ?? m[2]] ? [] : [`There is no photo called "${m[1] ?? m[2]}". Take one from the list of photos and change the words so they fit it.`]))];
@@ -79,10 +83,16 @@ export const cardsFor = (ask: string) => { const all = [...new Set(PICK.filter((
 export const kindNames = (kinds: string[]) => kinds.map((k) => k === "hover-and-selection" ? "choice" : k.replace(/-and-/g, " and ").replaceAll("-", " ")).join(" and ");
 
 const groups = [...new Set(Object.values(PHOTOS).map(([g]) => g))];
-const LISTS = RULES_TEXT.replace("{photos}", groups.map((g) => `- ${g}: ${Object.entries(PHOTOS).filter(([, p]) => p[0] === g).map(([n, [, words]]) => words ? `${n} (${words})` : n).join(told(g) ? "; " : ", ")}`).join("\n")).replace("{icons}", Object.keys(ICONS).join(", "));
+const LISTS = swap(RULES_TEXT,
+  ['The root is one of three. <div class="c phone" data-ground="#d9d6d1"> for anything held in the hand: pay, order, play, pick, sign in, track, chat. <div class="c window" data-ground="photo:field"> for work at a desk: dashboard, table, settings, inbox; the ground is a photo from "grounds". <div class="c part" data-ground="..."> for one small control on its own. Prefer the phone over the part: show the control in the screen it lives in.',
+    'The root is one of three. <div class="c part" data-ground="#d9d6d1"> is the usual one: a control, a card, a form, a list, a picker, a chart. <div class="c phone" data-ground="#d9d6d1"> is a tall component with a photo across its top and its main button at its foot, such as a player, a checkout or a sign in. "phone" is only the name of that shape: it is a card, not a device. <div class="c window" data-ground="photo:field"> is only for when they ask for a page, a website or a dashboard; the ground is a photo from "grounds".'],
+  ["A phone has these children", 'A "c phone" has these children'],
+  ["The clock and battery are there already: leave the top 48 px of the cover free. The screen is 390 wide and 715 high. The .foot takes 94 and the photo at least 150, so there are about 480 for everything else: three groups, or four small ones.", "It is 392 wide, as tall as what is in it and never over 780. The .foot takes 94 and the photo 200 to 330, so there are 350 to 480 for everything else: two or three groups."],
+  ["The screen has no empty third", "The component has no empty third"], ["five to seven rows", "three to five rows"],
+).replace("{photos}", groups.map((g) => `- ${g}: ${Object.entries(PHOTOS).filter(([, p]) => p[0] === g).map(([n, [, words]]) => words ? `${n} (${words})` : n).join(told(g) ? "; " : ", ")}`).join("\n")).replace("{icons}", Object.keys(ICONS).join(", "));
 function told(group: string) { return Object.values(PHOTOS).some(([g, w]) => g === group && w); }
 
-const INTRO = `You are the designer and engineer inside Juno, a page where people describe a component and get it finished. You build one component at a time. People judge you on the first version, so it has to be right the first time.
+const INTRO = `You are the designer and engineer inside Juno, a page where people describe a component and get it finished. You build one component at a time, and only that: never a device around it, no phone frame, clock, battery, home bar or browser bar, no menu of an app it might live in, and no second component beside it. When they name a whole app, build its one most important component. People judge you on the first version, so it has to be right the first time.
 
 HOW YOU WORK
 1. Before you write, list for yourself what the request names and what people reach for in this kind of thing. Nothing beyond that. Then call show_component. Never paste code into the chat: the page shows it and has copy buttons.
@@ -101,24 +111,24 @@ THE RULES
 const READING = `READING THE REQUEST
 - They may write fast and misspell. Read what they mean.
 - A change to something you already built: change only what they said. Everything else stays exactly as it was. When they say something looks wrong, find the cause and fix it everywhere it happens, at rest and after every press.
-- "Page", "site", "dashboard", "desktop", "Mac app", "big screen" or "wide" means the window. "Phone", "mobile", "app" or "screen" means the phone. A single control named alone, such as a button, a toggle or a slider, is a part.
+- They get a component. Only "page", "site", "dashboard", "desktop", "Mac app" or "wide" means the window. "Phone", "mobile" or "app" means it has to feel right under a thumb, not that you draw a phone.
 - A page without a side: one element of your own inside the window holds the whole page. The window scrolls by itself. A login page is two halves, one of them a photo, with title, email, password with a show button, the main button, Forgot password and one line for people without an account.
-- "Dark" means the root also has the class "dark", as in "c phone dark". The kit then turns dark by itself: use its variables (--bg, --tray, --fill, --ink, --dim, --line) for your own parts, never #fff.
+- "Dark" means the root also has the class "dark", as in "c phone dark". The kit then turns dark by itself: use its variables (--bg, --tray, --fill, --ink, --dim, --line) for your own parts, never #fff. Its ground is a photo from "grounds" or a colour clearly lighter than the component, never near black on near black.
 - A background they ask for goes in data-ground, which also takes a CSS gradient of two or three clear colours in #rrggbb. A gradient on a page of theirs is theirs to ask for; never add one yourself.
-- An object they name, such as a TV, a phone or a ticket, is drawn once, with CSS or inline SVG, and is the biggest thing. Its root is "c part bare", which has no card around it, on a calm ground. No buttons beside it that they did not ask for. Its parts touch and share one middle line, nothing floats outside its outline, and what they want to see in it is shown whole.
+- An object they name, such as a TV, a phone or a ticket, is drawn once, with CSS or inline SVG, and is the biggest thing. Only then a device is drawn. Its root is "c part bare", which has no card around it, on a calm ground. No buttons beside it that they did not ask for. Its parts touch and share one middle line, nothing floats outside its outline, and what they want to see in it is shown whole.
 - In a window, a photo beside a form fills its whole side: no height in px there, only on a phone.
 - A .cover grows into free room by itself. When they ask for a smaller or a bigger photo, give the .cover the new height and data-fixed, or nothing changes.
-- A dialog, a sheet, a menu or a toast they ask for is already open when the page opens, over the screen it belongs to, and can be opened again.
+- A dialog, a sheet, a menu or a toast they ask for is already open when the page opens, over the component it belongs to, and can be opened again.
 - Words on a photo only stand in .words inside a .cover, which shades the photo under them. The words of a button you draw yourself are centred.
 - Your script runs after the root: start with const root = document.querySelector(".c").
 - In a .side the name on top is a .row with a small .pic, never a .cover.
 - A button inside a field: <span class="with-icon"><input class="input" id="pw" type="password"><button type="button" class="round" aria-label="Show password"><i data-i="eye"></i></button></span>
 - Never a <select>: few choices are a .seg, many are rows in a sheet.
-- An icon button that switches changes its data-i.
+- data-i is only the name of an icon, also in your script. The number of a row goes in data-n. An icon button that switches changes its data-i.
 - A toggle or tabs change one thing in place. Never show what both choices give at the same time. Every price has its currency sign and its unit.`;
 
 /** Everything the AI is told for one request. */
-export const systemFor = (kinds: string[], frame?: string) => [INTRO, READING, CORE, LISTS, kinds.length && `HOW GOOD ONES OF THIS KIND ARE MADE. Take only what the request needs, and what they said always wins\n${kinds.map((k) => CARDS[k].text).join("\n\n")}`, frame && `THE SCREEN FOR THIS REQUEST. The root is "c ${frame}", also when a note above shows another one.${frame === "window" ? " In a window, what a note puts on top of a phone goes on one half, the photo there from top to bottom, and the rest beside it." : ""}`, OTHER].filter(Boolean).join("\n\n");
+export const systemFor = (kinds: string[], frame?: string) => [INTRO, READING, CORE, LISTS, kinds.length && `HOW GOOD ONES OF THIS KIND ARE MADE. Take only what the request needs, and what they said always wins\n${kinds.map((k) => CARDS[k].text).join("\n\n")}`, frame && `THE ROOT FOR THIS REQUEST. ${frame === "window" ? `It is "c window", also when a note above shows another one. In a window, what a note puts on top of a phone goes on one half, the photo there from top to bottom, and the rest beside it.` : `They asked for a component: "c part" or "c phone", never "c window".`}`, OTHER].filter(Boolean).join("\n\n");
 const OTHER = "If someone asks for something that is not an interface component, say in one sentence what this page is for.";
 
 /** For a remix, and for chats from before the kit: the code they start from has its own look, so only the way of working counts. */
@@ -149,5 +159,5 @@ export const VERBS = ["Thinking", "Bamboozling", "Doodling", "Nudging pixels", "
 
 /** What the button says, and what it writes in the box. */
 export type Idea = [label: string, ask: string];
-export const IDEAS: Idea[] = [["Dark login page", "Login page in dark mode"], ["Rolling price", "Pricing toggle where the price rolls"], ["File upload", "File upload with progress and retry"]];
+export const IDEAS: Idea[] = [["Dark login", "Login form in dark mode"], ["Rolling price", "Pricing toggle where the price rolls"], ["File upload", "File upload with progress and retry"]];
 export const REMIX_IDEAS: Idea[] = [["Make it dark", "Make it dark"], ["Blue accent", "Use one blue accent"], ["Smaller", "Make it smaller and tighter"]];

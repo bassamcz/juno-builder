@@ -127,9 +127,9 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
       if (!own.trim()) throw new Error("html is empty.");
       if (own.length > 60000) throw new Error("html is over 60,000 characters. Make the component smaller.");
       const root = split(own).html.match(/<[a-z][^>]*>/i)?.[0] ?? "", asked = backdrop(args.background);
-      const made: Pick<Version, "html" | "background" | "screen" | "kit"> = kit ? { kit, html: withKit(own), background: groundOf(own), screen: /\bphone\b/.test(root) ? "phone" : !/\bwindow\b/.test(root) ? "part" : screenFor(text) === "tablet" ? "tablet" : "web" }
+      const made: Pick<Version, "html" | "background" | "screen" | "kit"> = kit ? { kit, html: withKit(own), background: groundOf(own), screen: !/\bwindow\b/.test(root) ? "part" : screenFor(text) === "tablet" ? "tablet" : "web" }
         : { html: own, background: /\bdark\b/.test(root) && !asked.includes("gradient") && !isDark(asked) ? "#0f0f0f" : asked, screen: ["part", "web", "tablet", "phone"].includes(String(args.screen)) ? args.screen as Screen : c.versions.length ? screenOf(c.versions.at(-1)!) : screenFor(text) };
-      if (kit && !turned && !c.versions.length && made.screen === "phone" && /web|tablet/.test(screenFor(text))) { turned = true; throw new Error(`They asked for a page on a wide screen, not a phone. Build it again with the root "c window".`); }
+      if (kit && !turned && !c.versions.length && (made.screen === "part") === /web|tablet/.test(screenFor(text))) { turned = true; throw new Error(made.screen === "part" ? `They asked for a page. Build it again with the root "c window".` : `They asked for one component, not a page. Build only that, with the root "c part" or "c phone".`); }
       const v: Version = { name: String(args.name || "Your component").slice(0, 48), ...made, next: Array.isArray(args.next) ? args.next.filter((x) => typeof x === "string" && x.trim()).map((x) => (x as string).trim().replace(/\.$/, "")) : [] };
       drafts.set(c.id, v); end(); now("Trying it on a phone and pressing every button", "Tried it on a phone");
       const r = await check(v, signal); signal.throwIfAborted(); tries++;
@@ -158,7 +158,7 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
   const either = AbortSignal.any([signal, enough.signal]);
   const stopped = new Promise<never>((_, no) => either.addEventListener("abort", () => no(either.reason))); // so Stop does not wait for the wallet
   try {
-    const added = await Promise.race([stopped, runConversation({ session, signal: either, tools, maxSteps: 14, messages: [{ role: "system", content: (kit ? systemFor(kinds, c.versions.length ? undefined : ({ web: "window", tablet: "window", phone: "phone", part: undefined } as const)[screenFor(text)]) : PLAIN) + (careful ? CAREFUL : "") }, ...asked],
+    const added = await Promise.race([stopped, runConversation({ session, signal: either, tools, maxSteps: 14, messages: [{ role: "system", content: (kit ? systemFor(kinds, c.versions.length ? undefined : /web|tablet/.test(screenFor(text)) ? "window" : "part") : PLAIN) + (careful ? CAREFUL : "") }, ...asked],
       onText(d) { if (either.aborted) return; if (t.version !== undefined) drop(); t.answer += d; bump(); }, onToolCall() { if (!either.aborted) t.answer = ""; } })]);
     drop(); if (waiting) publish(waiting);
     const say = added.findLast((m) => m.role === "assistant"); t.answer = (typeof say?.content === "string" && say.content.trim()) || t.answer;

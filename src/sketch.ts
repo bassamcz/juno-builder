@@ -22,11 +22,11 @@ export const kindOf = (ask: string) => KINDS.find(([re]) => re.test(ask))?.[1] ?
 /** Where a component lives. A part has no screen of its own. */
 export type Screen = "part" | "web" | "tablet" | "phone";
 export const SIZES: Record<Exclude<Screen, "part">, [number, number]> = { web: [1280, 800], tablet: [820, 1180], phone: [390, 844] };
-/** The kit shows these in the phone they live in. */
+/** These are tall, with a photo across the top. */
 const HELD = new Set(["login", "chat", "media", "calendar", "form", "upload"]);
 /** The likely screen, from the words of the request, until the AI has said it. */
 export const screenFor = (ask: string): Screen => /\b(i?phone|mobile|ios|android)\b(?! ?(number|field|input|no\b))/i.test(ask) ? "phone" : /\b(ipad|tablet)\b/i.test(ask) ? "tablet"
-  : /\b(web)?(page|screen|site)s?\b|\bweb\b|\bdesktop|\bwindow\b|\bmac app/i.test(ask) || kindOf(ask) in PAGES ? "web" : /\bapp\b/i.test(ask) || (HELD.has(kindOf(ask)) && !/\b(button|toggle|switch|slider|dial|knob|tabs?|tooltip|badge|input|field|menu|picker|tv|television|robot)\b/i.test(ask)) ? "phone" : "part";
+  : /\b(web)?(page|site)s?\b|\b(big|wide|full|half)[ -](of the )?screen|\bweb\b|\bdesktop|\bwindow\b|\bmac app/i.test(ask) || kindOf(ask) in PAGES ? "web" : /\bapp\b/i.test(ask) || (HELD.has(kindOf(ask)) && !/\b(button|toggle|switch|slider|dial|knob|tabs?|tooltip|badge|input|field|menu|picker|tv|television|robot)\b/i.test(ask)) ? "phone" : "part";
 /** How much room its shapes take without a background that fills the window, and the page when that is longer than its window. */
 export const extent = (all: Bone[], long = 0, b = all.filter((x) => x.x > 0 || x.y > 0)): [number, number] | undefined => b.length ? [Math.round(Math.max(...b.map((x) => x.x + x.w)) - Math.min(...b.map((x) => x.x))), Math.round(Math.max(long, Math.max(...b.map((x) => x.y + x.h)) - Math.min(...b.map((x) => x.y))))] : undefined;
 export const wantsDark = (ask: string) => /\bdark\b/i.test(ask) && !/\blight\b/i.test(ask);
@@ -65,8 +65,8 @@ export function guess(ask: string, width: number, height: number): Bone[] {
     list() { title(0.36); [0.4, 0.32, 0.46, 0.36].forEach(row); },
     card() { title(); put(0, 0.92, 10); down(10, 12); put(0, 0.7, 10); down(10, 22); button(); },
   } as Record<string, () => void>)[{ split: "login", landing: "card", board: "chart" }[kind] ?? kind]();
-  if (held) { // a phone: a photo on top, the parts under it
-    const h = Math.min(812, height), x0 = (width - full) / 2, y0 = (height - h) / 2, r = height > h ? 50 : 0;
+  if (held) { // a photo on top, the parts under it
+    const h = Math.min(Math.max(y + 8, 480), height - 48), x0 = (width - full) / 2, y0 = (height - h) / 2, r = 32;
     return [{ x: x0, y: y0, w: full, h, r, card: wantsDark(ask) ? "#161616" : "#ffffff", line: true }, { x: x0, y: y0, w: full, h: 236, r }, ...out.filter((b) => b.y + b.h < h - 20).map((b) => ({ ...b, x: b.x + x0, y: b.y + y0 }))];
   }
   const tall = y - 16 + pad, x0 = (width - full) / 2, y0 = Math.max(24, (height - tall) / 2);
