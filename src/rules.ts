@@ -5,28 +5,27 @@ import { CARDS, CORE, ICONS, KIT_CSS, KIT_JS, PHOTOS, RULES_TEXT } from "./desig
 export const PROMISES = ["Real photos, faces and icons", "Loading, error and done included", "Every button does something", "Fits a phone, works with the keyboard", "Moves only to show what changed", "Tried and fixed before you see it"];
 
 // ---- the kit: styles, moves, photos and icons that every build starts from
-const FOUND = /photo:([\w-]+)|\bphoto\(["'`]([\w-]+)|data-i="([\w-]+)"/g;
+const FOUND = /photo:([\w-]+)|\bkit\.photo\(["'`]([\w-]+)|data-i="([\w-]+)"/g;
 const SITE = () => new URL("photos/", location.href.split("#")[0]).href;
 export const photoUrl = (name: string) => PHOTOS[name] && `${SITE()}${name}.webp`;
 /** The kit draws a phone and asks for one. Here it is a component of the same shape: no device, no clock, as tall as what is in it. */
 const swap = (text: string, ...pairs: [string, string][]) => pairs.reduce((t, [a, b]) => { if (!t.includes(a)) throw new Error(`The design material changed: "${a.slice(0, 40)}" is gone`); return t.replace(a, () => b); }, text);
 const MOVES_JS = swap(KIT_JS, ['const t = document.createElement("div"); t.className = "clock"; t.innerHTML = STATUS; el.prepend(t); seen.observe(el);', 'setTimeout(() => el.style.setProperty("--tall", `${Math.min(780, el.offsetHeight)}px`), 60); seen.observe(el);'], ["text = String(text);", "text = String(text).replace(/<[^>]*>/g, \"\");"]); // it keeps the height it starts with, so a finished scene does not make it shrink
-/** What the kit does not have yet: dark, a drawn thing without a card around it, a button inside a field. */
-const MORE = `@media(min-width:561px){.c.phone{height:auto;min-height:var(--tall,0);max-height:780px;border-radius:32px;box-shadow:0 40px 80px -30px rgba(20,16,10,.35),0 8px 20px -10px rgba(20,16,10,.14)}.c.phone:has(>.sheet){min-height:max(var(--tall,0px),560px)}.c.phone>.view{flex:1 1 auto}.c.phone>.cover+.view:not(.over){padding-top:18px}.c.part .cover{border-radius:20px}.c.part>.stack{max-width:none!important}.c.phone:has(>.edge)>.cover>.words{top:20px}.c.phone:not(:has(>.cover)){padding-top:20px}}
+const EVEN = `\naddEventListener("DOMContentLoaded", () => document.querySelectorAll(".view>.stack,.view>form").forEach((k) => { const side = (e) => parseFloat(getComputedStyle(e).paddingLeft); if (side(k) > 11 && side(k.parentElement) > 11) k.style.paddingLeft = k.style.paddingRight = 0; }));`; // the sheet has its own edge, a second one inside it makes everything narrower than the button
+/** What the kit does not have: a component as tall as its content, a drawn thing without a card around it, a button inside a field. */
+const MORE = `@media(min-width:561px){.c.phone{height:auto;min-height:var(--tall,0);max-height:780px;border-radius:32px;box-shadow:0 40px 80px -30px rgba(20,16,10,.35),0 8px 20px -10px rgba(20,16,10,.14)}.c.phone:has(>.sheet,>.page){min-height:max(var(--tall,0px),560px)}.c.phone>.view{flex:1 1 auto}.c.phone>.cover+.view:not(.over){padding-top:18px}.c.part .cover{border-radius:20px}.c.part>.stack{max-width:none!important}.c.phone:has(>.edge)>.cover>.words{top:20px}.c.phone:not(:has(>.cover)){padding-top:20px}.c.phone>.toast{top:14px}}
+.c.part.wide{width:min(760px,100%);max-width:100%}.c.part>.card:only-child{box-shadow:none;background:none;padding:0}
 .c.part.bare{background:none;box-shadow:none;padding:0;border-radius:0}
-.c .chip.good{color:#0c6636}.c .chip.hot{color:color-mix(in srgb,var(--hot) 78%,#000)}
-.c.window:not(:has(>.side)){display:block;overflow:auto;scrollbar-width:none}
-.c.window:not(:has(>.side))>:first-child:not(:has(~:not(.sheet,.drawer,.scrim,.toast))){min-height:100%!important}
-.c .roll{gap:0}
 .c.phone>*{align-content:start}.c .seg{max-height:60px}
-.c>.cover[style*=height]{min-height:150px}
-.dark .input{background:var(--fill)}.c.part.dark:not(.bare){box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.6)}@media(min-width:561px){.c.phone.dark{box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.6)}}
-.round.main{display:grid;flex:none;gap:0;padding:0;overflow:hidden}
-.with-icon{position:relative;display:block}.with-icon .input{padding-right:52px}.with-icon .round{position:absolute;right:4px;top:4px;background:none}
-.c.dark{--bg:#161616;--tray:#202020;--fill:#2b2b2b;--deep:#383838;--ink:#f3f3f2;--dim:#a6a6a3;--line:rgba(255,255,255,.09);--main:#f3f3f2!important;--on:#141414!important}
-.dark :is(.card,.lift,.side,.drawer,.pill){background:#262626}.dark .main{background:#111}.dark .side .item[aria-current],.dark .input:focus{background:#303030}.dark .seg.dark .pill{background:var(--main)}`;
+.c.part.dark:not(.bare){box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.6)}@media(min-width:561px){.c.phone.dark{box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.6)}}
+.with-icon{position:relative;display:block}.with-icon .input{padding-right:52px}.with-icon .round{position:absolute;right:4px;top:4px;background:none!important}
+.c :where(button:not(:has(*))){text-align:center}
+.c .row:has(>:first-child:not(img,i,.pic,.face,.faces)+:last-child){grid-template-columns:minmax(0,1fr) auto}.c .row>:first-child:not(img,i,.pic,.face,.faces)+:last-child{text-align:right}
+.c form:not([class]){display:grid;gap:12px}.c .foot:empty{display:none}.float .with-icon .round{top:8px}
+.c.window>.cover+.main:not(:has(>.plans)){display:flex;flex-direction:column;justify-content:center}
+.c :is(.pic,.face):not(img,:has(img)){display:grid;place-items:center}`;
 const blocks = (css: string) => { const out: string[] = []; let deep = 0, from = 0; for (let i = 0; i < css.length; i++) { if (css[i] === "{") deep++; else if (css[i] === "}" && !--deep) { out.push(css.slice(from, i + 1).trim()); from = i + 1; } } return out; };
-const BLOCKS = blocks(KIT_CSS + MORE), MOVES = new Set(MOVES_JS.match(/[\w-]+/g));
+const BLOCKS = blocks(KIT_CSS + MORE), MOVES = new Set(MOVES_JS.match(/[\w-]+/g)), DRAWN = new Set([...MOVES_JS.matchAll(/data-i="([\w-]+)"|turn\(\w+, "([\w-]+)"/g)].map((m) => m[1] ?? m[2])); // the icons the moves draw by themselves
 
 /** What the AI wrote, without the kit in front of it. */
 export const bare = (html: string) => html.replace(/<(style|script) data-kit>[\s\S]*?<\/\1>\n?/g, "");
@@ -34,9 +33,9 @@ export const bare = (html: string) => html.replace(/<(style|script) data-kit>[\s
 export function withKit(html: string) {
   const own = bare(html), used = new Set(own.match(/[\w-]+/g)).add("c"), named = [...own.matchAll(FOUND)];
   const css = BLOCKS.filter((b) => b[0] === "@" || b.slice(0, b.indexOf("{")).replace(/:not\(.*?\)+/g, "").split(",").some((one) => [...one.matchAll(/\.([a-z][\w-]*)/g)].every(([, n]) => used.has(n) || MOVES.has(n))));
-  const icons = Object.fromEntries([...Object.entries(ICONS).filter(([n]) => used.has(n)), ...named.filter((m) => m[3] && !ICONS[m[3]]).map((m) => [m[3], ["", 0]])]); // an unknown name draws nothing and stops nothing
+  const icons = Object.fromEntries([...Object.entries(ICONS).filter(([n]) => used.has(n) || DRAWN.has(n)), ...named.filter((m) => m[3] && !ICONS[m[3]]).map((m) => [m[3], ["", 0]])]); // an unknown name draws nothing and stops nothing
   const photos = Object.fromEntries([...Object.keys(PHOTOS).filter((n) => used.has(n)).map((n) => [n, photoUrl(n)]), ...named.map((m) => m[1] ?? m[2]).filter((n) => n && !PHOTOS[n]).map((n) => [n, photoUrl("wall")])]);
-  return `<style data-kit>\n${css.join("\n")}\n</style>\n<script data-kit>\nconst PHOTOS = ${JSON.stringify(photos)}, ICONS = ${JSON.stringify(icons).replaceAll("</", "<\\/")};\n${MOVES_JS}\n</script>\n${own}`;
+  return `<style data-kit>\n${css.join("\n")}\n</style>\n<script data-kit>\nconst PHOTOS = ${JSON.stringify(photos)}, ICONS = ${JSON.stringify(icons).replaceAll("</", "<\\/")};\n${MOVES_JS}${EVEN}\n</script>\n${own}`;
 }
 /** Photos and icons that do not exist, said once for each. */
 export const unknown = (html: string) => [...new Set([...bare(html).matchAll(FOUND)].flatMap((m) => m[3] ? (ICONS[m[3]] ? [] : [/^\d+$/.test(m[3]) ? "data-i is only for the name of an icon. Give your numbers another attribute, such as data-n." : `There is no icon called "${m[3]}". Take one from the list of icons.`]) : PHOTOS[m[1] ?? m[2]] ? [] : [`There is no photo called "${m[1] ?? m[2]}". Take one from the list of photos and change the words so they fit it.`]))];
@@ -112,8 +111,8 @@ const READING = `READING THE REQUEST
 - They may write fast and misspell. Read what they mean.
 - A change to something you already built: change only what they said. Everything else stays exactly as it was. When they say something looks wrong, find the cause and fix it everywhere it happens, at rest and after every press.
 - They get a component. Only "page", "site", "dashboard", "desktop", "Mac app" or "wide" means the window. "Phone", "mobile" or "app" means it has to feel right under a thumb, not that you draw a phone.
-- A page without a side: one element of your own inside the window holds the whole page. The window scrolls by itself. A login page is two halves, one of them a photo, with title, email, password with a show button, the main button, Forgot password and one line for people without an account.
-- "Dark" means the root also has the class "dark", as in "c phone dark". The kit then turns dark by itself: use its variables (--bg, --tray, --fill, --ink, --dim, --line) for your own parts, never #fff. Its ground is a photo from "grounds" or a colour clearly lighter than the component, never near black on near black.
+- A page without a side: one element of your own inside the window holds the whole page. The window scrolls by itself. A login or sign up page has no .side. It is two halves: <div class="c window" data-ground="photo:NAME"><header class="cover" style="width:46%"><img src="photo:NAME" alt=""><div class="words">the name and one line</div></header><main class="main">the ways to sign in, one under the other, in the middle and no wider than 340 px</main></div>.
+- "Dark" means the root also has the class "dark", as in "c phone dark". Use the variables of the kit (--bg, --tray, --card, --fill, --ink, --dim, --line) for your own parts, never #fff. Its ground is a photo from "grounds" or a colour clearly lighter than the component, never near black on near black.
 - A background they ask for goes in data-ground, which also takes a CSS gradient of two or three clear colours in #rrggbb. A gradient on a page of theirs is theirs to ask for; never add one yourself.
 - An object they name, such as a TV, a phone or a ticket, is drawn once, with CSS or inline SVG, and is the biggest thing. Only then a device is drawn. Its root is "c part bare", which has no card around it, on a calm ground. No buttons beside it that they did not ask for. Its parts touch and share one middle line, nothing floats outside its outline, and what they want to see in it is shown whole.
 - In a window, a photo beside a form fills its whole side: no height in px there, only on a phone.
@@ -121,14 +120,16 @@ const READING = `READING THE REQUEST
 - A dialog, a sheet, a menu or a toast they ask for is already open when the page opens, over the component it belongs to, and can be opened again.
 - Words on a photo only stand in .words inside a .cover, which shades the photo under them. The words of a button you draw yourself are centred.
 - Your script runs after the root: start with const root = document.querySelector(".c").
-- In a .side the name on top is a .row with a small .pic, never a .cover.
+- On top of a .side stands a .row with a small .pic, or one .shot, never a .cover.
+- A "c part" is at most 440 px wide and a "c phone" 392, also on a wide screen. A real table with columns, a wide chart or a board is "c part wide": up to 760 px, and one column of rows on a phone. @media looks at the screen, not at the component: only a window and a "c part wide" need it.
+- The .view and the "c part" have their own padding. Put none inside them, and no card as the only thing in a "c part".
 - A button inside a field: <span class="with-icon"><input class="input" id="pw" type="password"><button type="button" class="round" aria-label="Show password"><i data-i="eye"></i></button></span>
-- Never a <select>: few choices are a .seg, many are rows in a sheet.
+- Never a <select>: few choices are a .seg, many are a kit.menu or rows in a sheet.
 - data-i is only the name of an icon, also in your script. The number of a row goes in data-n. An icon button that switches changes its data-i.
 - A toggle or tabs change one thing in place. Never show what both choices give at the same time. Every price has its currency sign and its unit.`;
 
 /** Everything the AI is told for one request. */
-export const systemFor = (kinds: string[], frame?: string) => [INTRO, READING, CORE, LISTS, kinds.length && `HOW GOOD ONES OF THIS KIND ARE MADE. Take only what the request needs, and what they said always wins\n${kinds.map((k) => CARDS[k].text).join("\n\n")}`, frame && `THE ROOT FOR THIS REQUEST. ${frame === "window" ? `It is "c window", also when a note above shows another one. In a window, what a note puts on top of a phone goes on one half, the photo there from top to bottom, and the rest beside it.` : `They asked for a component: "c part" or "c phone", never "c window".`}`, OTHER].filter(Boolean).join("\n\n");
+export const systemFor = (kinds: string[], frame?: string) => [INTRO, READING, CORE, LISTS, kinds.length && `HOW GOOD ONES OF THIS KIND ARE MADE. Take only what the request needs, and what they said always wins\n${kinds.map((k) => CARDS[k].text).join("\n\n")}`, frame && `THE ROOT FOR THIS REQUEST. ${frame === "window" ? `It is "c window", also when a note above shows another one. In a window, what a note puts on top of a phone goes on one half, the photo there from top to bottom, and the rest beside it.` : `They asked for a component: "c part" or "c phone", never "c window". Where a note above describes a phone, a window or an app around it, take only the component itself from it.`}`, OTHER].filter(Boolean).join("\n\n");
 const OTHER = "If someone asks for something that is not an interface component, say in one sentence what this page is for.";
 
 /** For a remix, and for chats from before the kit: the code they start from has its own look, so only the way of working counts. */

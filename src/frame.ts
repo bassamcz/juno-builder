@@ -31,16 +31,17 @@ export function split(whole: string) {
     .replace(/ data-ground="[^"]*"/, "") // the page around it is painted from the version
     .replace(/src="photo:([\w-]+)"/g, (all, name) => photoUrl(name) ? `src="${photoUrl(name)}"` : all)
     .replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, (_, t) => (css.push(dedent(t)), ""))
-    .replace(/<script[^>]*>([\s\S]*?)<\/script>/gi, (_, t) => (js.push(dedent(t).replace(/document\.currentScript\??\.closest\(/g, "document.querySelector(")), ""))
+    .replace(/<script[^>]*>([\s\S]*?)<\/script>/gi, (_, t) => (js.push(dedent(t).replace(/document\.currentScript\??\.closest\(/g, "document.querySelector(").replace(/document\.currentScript\??\.previousElementSibling/g, 'document.querySelector(".c")')), ""))
     .replace(/<[a-z][^>]*>/i, (tag) => /\bclass="([^"]* )?c[ "]/.test(tag) ? tag : /\bclass="/.test(tag) ? tag.replace('class="', 'class="c ') : tag.replace(/^<[\w-]+/, '$& class="c"')); // some models name the root themselves, and the kit and the sizes hang on "c"
   return { html: dedent(rest), css: css.join("\n\n"), js: js.join("\n\n"), kit: { css: `${BASE}\n${kit.css}`, js: kit.js } };
 }
 
-const FONTS = new URL("fonts/", location.href).href, FACES: [string, string][] = [["Geist", FONTS + "geist-latin-wght-normal.woff2"], ["Geist Mono", FONTS + "geist-mono-latin-wght-normal.woff2"]];
-const face = (html: string) => FACES.filter(([n]) => n === "Geist" || html.includes('"Geist Mono"')).map(([n, url]) => `@font-face{font-family:"${n}";src:url("${url}") format("woff2");font-weight:100 900;font-display:swap}`).join("\n");
+const FONTS = new URL("fonts/", location.href).href, FACES: [string, string, string, RegExp | null][] = [["Geist", "geist-latin-wght-normal", "100 900", null], ["Geist Mono", "geist-mono-latin-wght-normal", "100 900", /"Geist Mono"/],
+  ["Instrument Serif", "instrument-serif-latin-400-normal", "400", /class="c [^"]*\bcalm\b/], ["Bricolage Grotesque", "bricolage-grotesque-latin", "200 800", /class="c [^"]*\bfun\b/], ["Oswald", "oswald-latin", "200 700", /class="c [^"]*\bfast\b/]]; // the last three only with the word of feeling on the root
+const face = (html: string) => FACES.filter(([, , , when]) => !when || when.test(html)).map(([n, f, w]) => `@font-face{font-family:"${n}";src:url("${FONTS}${f}.woff2") format("woff2");font-weight:${w};font-display:swap}`).join("\n");
 // The frame counts as another site, and not every server lends its fonts to one, so the frame gets them written into the page.
 const lent = new Map<string, string>();
-export const fonts = Promise.all(FACES.map(([, url]) => fetch(url).then((r) => r.ok ? r.blob() : Promise.reject()).then((b) => { const f = new FileReader(); return new Promise<void>((ok) => { f.onload = () => { lent.set(url, String(f.result)); ok(); }; f.onerror = () => ok(); f.readAsDataURL(b); }); }).catch(() => {})));
+export const fonts = Promise.all(FACES.map(([, f]) => FONTS + f + ".woff2").map((url) => fetch(url).then((r) => r.ok ? r.blob() : Promise.reject()).then((b) => { const f = new FileReader(); return new Promise<void>((ok) => { f.onload = () => { lent.set(url, String(f.result)); ok(); }; f.onerror = () => ok(); f.readAsDataURL(b); }); }).catch(() => {})));
 
 /** The page behind a component made from the kit: one of our photos, a colour or a gradient. */
 export const groundOf = (html: string) => { const said = html.match(/ data-ground="([^"]*)"/)?.[1] ?? "", photo = photoUrl(said.replace(/^photo:/, "")); return photo ? `#cccccc url("${photo}") center/cover` : said && backdrop(said) !== "#ffffff" ? backdrop(said) : "#dcdcda"; };
@@ -160,7 +161,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
       }
       if (cut && (low || !whole || b.width < 200)) out.set("cut " + called(el), ["text that is cut off", `"${low || cut}" is cut off by ${called(el)}, which is ${Math.round(b.width)} by ${Math.round(b.height)} px and hides what sticks out. Let the box grow with its text.`]);
       else if (lost && whole > 1) out.set("lost " + called(el), ["text that is cut off", `"${lost}" does not fit in ${called(el)} and is hidden below its edge. Remove its height, aspect-ratio and overflow hidden, so it grows with its content.`]);
-      else if (any && !whole && !cut) out.set("none " + called(el), ["an empty spot where text should be", `${called(el)} holds "${any.slice(0, 30)}" but none of it can be seen: it is moved out of its box or see through. Text must be visible once the motion has ended.`]);
+      else if (any && !whole && !cut && !(made() && el.matches(".cover"))) out.set("none " + called(el), ["an empty spot where text should be", `${called(el)} holds "${any.slice(0, 30)}" but none of it can be seen: it is moved out of its box or see through. Text must be visible once the motion has ended.`]);
     }
     const all = nodes(document.body).filter((n) => vis(n.parentElement!));
     all.slice(1).forEach((n, i) => {
@@ -238,6 +239,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
         const r = el.getBoundingClientRect(), n = el.nextElementSibling?.getBoundingClientRect(), p = el.parentElement!.getBoundingClientRect();
         if (n && n.left >= r.right - 2 && n.top < r.bottom && r.height > p.height * .6 && p.bottom - r.bottom > 6) add("a photo that stops too early", `The photo ${called(el)} ends ${Math.round(p.bottom - r.bottom)} px above the bottom of its side. Beside other content on a wide screen it needs no height of its own: give it height:auto and align-self:stretch.`);
       }
+      if (made()) for (const el of root.querySelectorAll("*")) if (el.scrollWidth > 40 && el.clientWidth < Math.min(90, el.scrollWidth * 0.55) && getComputedStyle(el).textOverflow === "ellipsis" && vis(el) && text(el)) { add("words cut to almost nothing", `Of "${text(el).slice(0, 30)}" only ${el.clientWidth} of ${el.scrollWidth} px can be read at ${innerWidth} px wide. Give the words the free width: fewer columns, or no fixed ones.`); break; }
       const tag = made() && (made() as HTMLElement).innerText.match(/<\/?[a-z][a-z0-9]*[^<>]{0,60}>/i)?.[0];
       if (tag) add("code showing as text", `"${tag}" can be read on the page. Set words with textContent or kit.roll, without tags in them.`);
       for (const el of root.querySelectorAll(".bars")) if (vis(el) && !el.querySelector(":scope>.tip")) add("a chart with nothing in it", "The .bars box shows no bars, because it was filled by hand. Let the kit draw them: const b = kit.bars(el, { values: [120, 90, 160], labels: [\"Mon\", \"Tue\", \"Wed\"], show: (v) => \"€\" + v }).");
@@ -303,7 +305,7 @@ export const live = (v: Version, token = "", press = false) => [...lent].reduce(
 
 /** Runs the component at phone size, presses everything and says what is wrong. A page is also seen at the size it is made for. */
 export async function check(v: Version, signal: AbortSignal): Promise<Report> {
-  const screen = screenOf(v), [phone, wide] = await Promise.all([run(v, signal, SIZES.phone), v.kit && /\bphone\b/.test(bareRoot(v.html)) ? run(v, signal, [760, 900]) : (screen === "web" || screen === "tablet") && run(v, signal, SIZES[screen])]); // the phone also as people see it here, standing on its ground
+  const screen = screenOf(v), [phone, wide] = await Promise.all([run(v, signal, SIZES.phone), v.kit && !/\bwindow\b/.test(bareRoot(v.html)) ? run(v, signal, [760, 900]) : (screen === "web" || screen === "tablet") && run(v, signal, SIZES[screen])]); // the phone also as people see it here, standing on its ground
   if (wide) phone.problems.push(...wide.problems.filter((l) => !phone.problems.some((p) => p.plain === l.plain)));
   return phone;
 }
