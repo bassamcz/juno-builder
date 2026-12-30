@@ -155,8 +155,10 @@ One HTML fragment: one <style>, then one root element with the class "c", then o
 - One thing is clearly the biggest: the number, the title or the picture the component is about. The rest is quiet. Show one of a thing, not three, unless they ask for several.
 - Every price has its currency sign, and everything on screen stays true after each press: totals, units and notes change together.
 - A number that changes: class "roll" on its element, then roll(element, value). The function is already loaded. Put a currency sign in its own element before it with the classes "big sign", and a unit after it with the class "dim". Never build rolling digits yourself.
-- Width of a part fits the job: 360 px for a form, a card or a menu, up to 560 for a list with columns, up to 720 for a table, a chart or an editor. Height comes from the content: no min-height and no empty space to look bigger. Pictures and previews get an aspect-ratio (16/10, 4/3 or 1), never a fixed height.
-- Never give text a fixed width or height, and never leave it cut off: a box grows with its words.
+- Width of a part fits the job: 360 px for a form, a card or a menu, up to 560 for a list with columns, up to 720 for a table, a chart or an editor. Height comes from the content: no min-height and no empty space to look bigger. Only a picture without words gets an aspect-ratio (16/10, 4/3 or 1), never a fixed height.
+- Never give text a fixed width or height, and never leave it cut off: a box grows with its words. A box that holds words, such as the screen of a TV or a phone, gets no aspect-ratio, no height and no overflow hidden: it grows, and its frame grows with it.
+- Everything lies in normal flow. Position absolute is only for a menu and for a button inside a field. Never lay a tag, a stamp or a badge over words or lines: it gets its own place in the row.
+- An object they name, such as a TV, a phone or a ticket, is one drawing: its parts touch and share one middle line, and nothing floats outside its outline. What they want to see in it is shown whole and is the biggest thing. Knobs, lights and stands only as far as people need them to recognise it.
 - No comments in the code.
 - One icon at a time. An icon that switches holds both drawings with the classes "off" and "on" and is switched by aria-pressed, as in the kit. Never write svg.hidden: SVG has no hidden property, so it does nothing.
 - A spinner shows only while something loads. At rest it is display none, as in the kit.

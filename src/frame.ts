@@ -120,26 +120,29 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
     }
   }
 
+  const lines = (n: Node) => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()]; };
+  const nodes = (el: Element) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), l: Text[] = []; while (w.nextNode()) if (w.currentNode.textContent!.trim() && !w.currentNode.parentElement!.closest("script,style,svg,textarea,select")) l.push(w.currentNode as Text); return l; };
   /** Words cut off by their own box, a box that shows none of its words, and words stuck to their neighbour. */
   function words() {
-    const out = new Map<string, [string, string]>(), lines = (n: Node) => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()]; };
-    const nodes = (el: Element) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), l: Text[] = []; while (w.nextNode()) if (w.currentNode.textContent!.trim() && !w.currentNode.parentElement!.closest("script,style,svg,textarea,select")) l.push(w.currentNode as Text); return l; };
+    const out = new Map<string, [string, string]>();
     const clips = (el: Element) => { const s = getComputedStyle(el); return { x: /hidden|clip/.test(s.overflowX) && s.textOverflow !== "ellipsis", y: /hidden|clip/.test(s.overflowY) && !s.webkitLineClamp?.match(/\d/) }; };
     for (const el of document.body.querySelectorAll("*")) {
       const c = clips(el); if ((!c.x && !c.y) || !vis(el)) continue;
-      const b = el.getBoundingClientRect(); let whole = 0, cut = "", any = "";
+      const b = el.getBoundingClientRect(), s = getComputedStyle(el); let whole = 0, cut = "", low = "", lost = "", any = "";
       for (const n of nodes(el)) {
         let up = n.parentElement!; while (up !== el && !clips(up).x && !clips(up).y) up = up.parentElement!;
         if (up !== el) { whole++; continue; } // a closer box answers for these
         any ||= n.textContent!.trim();
+        let slid = false; for (let e = n.parentElement!; e !== el; e = e.parentElement!) slid ||= getComputedStyle(e).transform !== "none"; // a carousel or a ticker hides words on purpose
         if (!vis(n.parentElement!)) continue;
         for (const r of lines(n)) {
           const v = r.height * 0.24, x = [r.left + 1.5, r.right - 1.5], y = [r.top + v, r.bottom - v];
-          if ((c.x && (x[1] <= b.left || x[0] >= b.right)) || (c.y && (y[1] <= b.top || y[0] >= b.bottom))) continue;
-          if ((c.x && (x[0] < b.left - 0.5 || x[1] > b.right + 0.5)) || (c.y && (y[0] < b.top - 0.5 || y[1] > b.bottom + 0.5))) cut ||= n.textContent!.trim().slice(0, 30); else whole++;
+          if ((c.x && (x[1] <= b.left || x[0] >= b.right)) || (c.y && (y[1] <= b.top || y[0] >= b.bottom))) { if (c.y && y[0] >= b.bottom && !slid && s.maxHeight === "none" && s.maskImage === "none") lost ||= n.textContent!.trim().slice(0, 30); continue; }
+          if ((c.x && (x[0] < b.left - 0.5 || x[1] > b.right + 0.5)) || (c.y && (y[0] < b.top - 0.5 || y[1] > b.bottom + 0.5))) { cut ||= n.textContent!.trim().slice(0, 30); if (c.y && (y[0] < b.top - 0.5 || y[1] > b.bottom + 0.5) && s.maskImage === "none") low ||= cut; } else whole++;
         }
       }
-      if (cut && (!whole || b.width < 200)) out.set("cut " + called(el), ["text that is cut off", `"${cut}" is cut off by ${called(el)}, which is ${Math.round(b.width)} by ${Math.round(b.height)} px and hides what sticks out. Let the box grow with its text.`]);
+      if (cut && (low || !whole || b.width < 200)) out.set("cut " + called(el), ["text that is cut off", `"${low || cut}" is cut off by ${called(el)}, which is ${Math.round(b.width)} by ${Math.round(b.height)} px and hides what sticks out. Let the box grow with its text.`]);
+      else if (lost && whole > 1) out.set("lost " + called(el), ["text that is cut off", `"${lost}" does not fit in ${called(el)} and is hidden below its edge. Remove its height, aspect-ratio and overflow hidden, so it grows with its content.`]);
       else if (any && !whole && !cut) out.set("none " + called(el), ["an empty spot where text should be", `${called(el)} holds "${any.slice(0, 30)}" but none of it can be seen: it is moved out of its box or see through. Text must be visible once the motion has ended.`]);
     }
     const all = nodes(document.body).filter((n) => vis(n.parentElement!));
@@ -149,6 +152,27 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
       if (gap > -2 && gap < 4 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4 && Math.abs(size(p) - size(n)) >= 2) out.set("near " + n.data, ["text too close together", `"${p.data.trim().slice(-20)}" and "${n.data.trim().slice(0, 20)}" are ${Math.round(gap)} px apart. Leave at least 8.`]);
     });
     return out;
+  }
+  /** Something small laid over words, and little shapes that belong to nothing. */
+  function layers() {
+    const see = document.createElement("style"); see.textContent = "*{pointer-events:auto!important}"; document.head.append(see);
+    const words = nodes(document.body).filter((n) => vis(n.parentElement!)), paint = (e: Element) => rgba(getComputedStyle(e).backgroundColor)[3] > 0.5;
+    for (const n of words) for (const r of lines(n)) for (const at of [0.1, 0.5, 0.9]) {
+      const el = n.parentElement!, x = r.left + r.width * at, y = r.top + r.height / 2, stack = document.elementsFromPoint(x, y);
+      const on = stack.slice(0, Math.max(0, stack.indexOf(el))).find((b) => !el.contains(b) && !b.contains(el) && vis(b) && b.getBoundingClientRect().height < 64 && !b.closest("dialog,[role=dialog],[role=menu],[role=listbox],[role=tooltip],[role=status],[role=alert]")
+        && (paint(b) || [...b.childNodes].some((t) => t.nodeType === 3 && t.textContent!.trim() && lines(t).some((q) => x > q.left && x < q.right && y > q.top && y < q.bottom))));
+      if (on) add("something lying on top of text", `${called(on)} covers "${n.data.trim().slice(0, 30)}". Take it out of position absolute and give it its own place in the row, or its own row.`);
+    }
+    see.remove();
+    const all = [...document.body.querySelectorAll("*")].filter((e) => !e.closest("script,style") && vis(e));
+    const solid = [...words.flatMap(lines), ...all.filter((e) => paint(e) || e.matches("svg,img,canvas,input,textarea,select,button")).map((e) => e.getBoundingClientRect())];
+    for (const e of all) {
+      const r = e.getBoundingClientRect(); if (r.width > 16 || r.height > 16 || e.childNodes.length || !paint(e) || e.closest("svg,button,a,label,li,input,[role]")) continue;
+      let up = e.parentElement; while (up && up !== document.body && !paint(up)) up = up.parentElement;
+      if (up && up !== document.body) continue; // it sits on something
+      const near = Math.min(...solid.map((q) => q.left === r.left && q.top === r.top ? Infinity : Math.max(q.left - r.right, r.left - q.right, q.top - r.bottom, r.top - q.bottom, 0)));
+      if (near > 24) add("a loose dot", `${called(e)} is a small shape of ${Math.round(r.width)} by ${Math.round(r.height)} px that floats on its own, ${near === Infinity ? "with nothing" : `${Math.round(near)} px from anything`} near it. Remove it, or put it where it belongs.`);
+    }
   }
   /** A backdrop drawn in a box around the card stops short of the page. */
   function backdrops() {
@@ -190,7 +214,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
         if (el.tagName !== "A" && !/^(checkbox|radio|range|color|hidden|file)$/.test(kind) && small.height < 32) add("a button too small for a thumb", `${called(el)} is ${Math.round(small.height)} px tall. Make it at least 40.`);
         if (el.scrollWidth > el.clientWidth + 2 && el.matches("button") && getComputedStyle(el).textOverflow !== "ellipsis") add("a label that does not fit", `The label of ${called(el)} is wider than its button.`);
       }
-      contrast(); backdrops();
+      contrast(); backdrops(); layers();
       for (const b of root.querySelectorAll("button")) {
         const field = /password/i.test(b.getAttribute("aria-label") ?? "") && !text(b) && b.parentElement!.querySelector("input"); if (!field || !vis(b) || !vis(field)) continue;
         const f = field.getBoundingClientRect(), r = b.getBoundingClientRect(), y = r.top + r.height / 2;
