@@ -3,7 +3,7 @@
 import { AiConnect, answeringState, runConversation, WalletRequestError } from "@tensorpass/aiconnect";
 import type { ChatMessage, ToolSource } from "@tensorpass/aiconnect";
 import { builtInFailureMessages, failureText } from "@tensorpass/aiconnect-react";
-import { bare, CAREFUL, cardsFor, kindNames, PLAIN, SECOND_LOOK, remixAsk, systemFor, unknown, withKit } from "./rules";
+import { bare, CAREFUL, cardsFor, kindNames, mend, patch, PLAIN, SECOND_LOOK, remixAsk, systemFor, unknown, withKit } from "./rules";
 import { backdrop, check, groundOf, isDark, screenOf, split, type Version } from "./frame";
 import { screenFor, type Screen } from "./sketch";
 
@@ -60,33 +60,29 @@ export function pickModel(id: string) { model = localStorage["juno-model"] = id;
 // ---- what the AI can do here
 const words = (description: string) => ({ type: "string", description }), NEXT = { type: "array", items: { type: "string" }, description: "Exactly three changes this visitor would most likely ask for next, each two or three words and at most 14 characters, written as they would say it, such as: Add yearly. Never one they already asked for or that you offered before" };
 /** Without the kit the AI says itself what is behind the component and which screen it is for. */
-const tool = (kit: boolean) => ({ name: "show_component", description: "Run your component on a phone, press every button, fill in every form, and show it to the visitor once it is clean. Returns what to fix. Always send the whole component.",
-  inputSchema: { type: "object", properties: { name: words("What it is, in one to three words, such as: Pricing toggle"),
+const tool = (kit: boolean) => ({ name: "show_component", description: "Run your component on a phone, press every button, fill in every form, and show it to the visitor once it is clean. Returns what to fix. The first time, send the whole component in html. After that, send only what differs in changes.",
+  inputSchema: { type: "object", properties: { name: words("What it is, in one to three words, such as: Pricing toggle"), answer: words("Always: one short sentence for the visitor on what you built or changed"),
     ...(kit ? {} : { background: words("What fills the whole page behind it, edge to edge: #ffffff, #0f0f0f for a dark component, or a CSS gradient in #rrggbb colours when they ask for a background"),
       screen: { ...words("What it is made for. web: a page, site or dashboard, 1280 by 800. tablet: 820 by 1180. phone: 390 by 844. part: one piece with no screen of its own"), enum: ["part", "web", "tablet", "phone"] } }),
-    html: words(kit ? "One <style>, one root element with the class c and phone, window or part, and one <script>. No <html>, <head> or <body>." : "One <style>, one root element with the class c, and one <script> if needed. No <html>, <head> or <body>."), next: NEXT },
-    required: ["name", ...(kit ? [] : ["background", "screen"]), "html", "next"] } });
+    html: words(kit ? "One <style>, one root element with the class c and phone, window or part, and one <script>. No <html>, <head> or <body>." : "One <style>, one root element with the class c, and one <script> if needed. No <html>, <head> or <body>."),
+    changes: words("In place of html, once there is a component: one block for each part that differs.\n<<<<<<< OLD\nlines copied exactly from the component, enough of them to be there only once\n=======\nthe new lines\n>>>>>>> NEW"), next: NEXT },
+    required: ["name", ...(kit ? [] : ["background", "screen"]), "answer", "next"] } });
 
 export const codeOf = (r: Piece) => r.files.map((f) => `// ${f.name}\n${f.text}`).join("\n");
 
-/** Old versions and references leave the conversation, so a long chat does not eat the visitor's usage. */
+/** Code leaves the conversation, so a long chat does not eat the visitor's usage. Every question brings the component as it is now. */
 function compact(messages: ChatMessage[]): ChatMessage[] {
-  let latest = true;
-  return messages.toReversed().map((m): ChatMessage => {
+  return messages.map((m): ChatMessage => {
     if (m.role === "tool" && typeof m.content === "string" && m.content.length > 3000) return { ...m, content: "(You read this earlier.)" };
     if (m.role !== "assistant" || !m.toolCalls?.length) return m;
-    return { ...m, toolCalls: m.toolCalls.map((c) => {
-      if (c.name !== "show_component") return c;
-      if (latest) { latest = false; return c; }
-      return { ...c, arguments: { ...c.arguments, html: "(an older version, left out)" } };
-    }) };
-  }).reverse();
+    return { ...m, toolCalls: m.toolCalls.map((c) => c.name === "show_component" ? { ...c, arguments: { ...c.arguments, ...(c.arguments.html ? { html: "(left out)" } : {}), ...(c.arguments.changes ? { changes: "(left out)" } : {}) } } : c) };
+  });
 }
 
 /** A run that stopped halfway returns nothing, so the next question still needs to know what happened. */
 function remember(c: Chat, t: Turn) {
   const v = t.version === undefined ? null : c.versions[t.version];
-  c.messages.push({ role: "user", content: t.ask }, { role: "assistant", content: v ? `(The version on the page is "${v.name}":)\n${v.kit ? bare(v.html) : v.html}` : "(Stopped before anything was shown.)" });
+  c.messages.push({ role: "user", content: t.ask }, { role: "assistant", content: v ? `(I showed "${v.name}".) ${t.answer}` : "(Stopped before anything was shown.)" });
 }
 
 export function create(remix?: string): Chat {
@@ -108,13 +104,13 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
   const remixed = c.remix && !c.versions.length ? pieces.find((p) => p.id === c.remix) : undefined;
   const old = shown !== undefined && shown < c.versions.length - 1 ? c.versions[shown] : undefined;
   const kit = !c.remix && c.versions.every((v) => v.kit), kinds = kit ? [...new Set([...cardsFor(text), ...cardsFor(c.turns[0].ask)])].slice(0, 2) : []; // a chat from before the kit keeps its own look
-  const before = old ?? (!kit && !c.remix ? c.versions.at(-1) : undefined);
+  const before = old ?? c.versions.at(-1), code = before && (before.kit ? bare(before.html) : before.html);
   const question = remixed ? remixAsk(remixed.title, codeOf(remixed), text)
-    : before ? `${text}\n\n(${old ? "I am looking at an earlier version and want the change made to that one. This is it:" : "This is the whole component as it is now:"})\n${before.kit ? bare(before.html) : before.html}` : text;
+    : before ? `${text}\n\n(${old ? "I am looking at an earlier version and want the change made to that one. This is it:" : "This is the whole component as it is now:"})\n${code}` : text;
   const again = c.versions.length > 0;
   const draw = () => remixed ? now(`Rebuilding ${remixed.title} your way`, `Rebuilt ${remixed.title} your way`) : again ? now("Making your change", "Made your change") : now("Drawing it", "Drew it");
 
-  let tries = 0, last = "", looked = false, turned = false, waiting: Version | null = null;
+  let tries = 0, last = "", source = code ?? "", said = "", looked = false, turned = false, waiting: Version | null = null;
   const publish = (v: Version) => { waiting = null; if (t.version === undefined) t.version = c.versions.push(v) - 1; else c.versions[t.version] = v; if (c.versions.length === 1) c.title = v.name; };
 
   const tools: ToolSource = {
@@ -123,8 +119,10 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
       signal.throwIfAborted(); // a wallet may answer after the visitor pressed Stop
       if (t.version !== undefined) { enough.abort(); throw new Error("It is already shown."); } // some models never stop calling
       if (name !== "show_component") throw new Error(`Unknown tool ${name}`);
-      const own = String(args.html ?? "").replace(/<script(?: [^>]*)?>(?:(?!<\/script>)[\s\S])*$/i, "$&\n</script>").replace(/(<\/script>)[^<]*$/i, "$1"); // some forget to close it, some write their ideas under it
+      const html = String(args.html ?? ""), changes = String(args.changes ?? "");
+      const own = mend(html.trim() || !changes.trim() || !source ? html : patch(source, changes)).replace(/<script(?: [^>]*)?>(?:(?!<\/script>)[\s\S])*$/i, "$&\n</script>").replace(/>[^<>]*$/, ">"); // some forget to close it, some write their ideas under it
       if (!own.trim()) throw new Error("html is empty.");
+      source = own; if (!tries) said = String(args.answer ?? "").trim(); // the ones after a repair only say what was wrong
       if (own.length > 60000) throw new Error("html is over 60,000 characters. Make the component smaller.");
       const root = split(own).html.match(/<[a-z][^>]*>/i)?.[0] ?? "", asked = backdrop(args.background);
       const made: Pick<Version, "html" | "background" | "screen" | "kit"> = kit ? { kit, html: withKit(own), background: groundOf(own), screen: !/\bwindow\b/.test(root) ? "part" : screenFor(text) === "tablet" ? "tablet" : "web" }
@@ -142,13 +140,14 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
       if (!found || same || tries >= 5) {
         publish(v);
         end(found ? "Tried it on a phone" : r.pressed ? `Tried it on a phone and pressed ${r.pressed === 1 ? "the button" : `all ${r.pressed} buttons`}` : "Tried it on a phone", found ? `Still there: ${r.problems.map((p) => p.plain).join(", ")}` : undefined, found ? "fix" : "ok");
-        now("Writing you a note", "");
-        return `${found ? `Shown, but this is still there:\n- ${found}\nTell the visitor in plain words. Do not call show_component again.` : `Shown to the visitor. It ran clean on a phone, ${r.width} by ${r.height} px.`} Now write your short answer.`;
+        if (found) said = `${said || `${v.name} is here.`} Not right yet: ${[...new Set(r.problems.map((p) => p.plain))].join(", ")}.`;
+        enough.abort(); // its sentence came with the component, so nobody waits for one more answer
+        return "Shown to the visitor.";
       }
       waiting = v;
       end(`Found ${r.problems.length === 1 ? "something" : `${r.problems.length} things`} to fix`, [...new Set(r.problems.map((p) => p.plain))].join(", "), "fix");
       now(r.problems.length === 1 ? "Fixing it" : "Fixing them", r.problems.length === 1 ? "Fixed it" : "Fixed them");
-      return `Not shown yet. Fix all of these at the root, then call show_component again with the whole component:\n- ${found}`;
+      return `Not shown yet. Fix all of these at the root, then call show_component again with "changes", only the parts that differ:\n- ${found}`;
     },
   };
 
@@ -162,10 +161,10 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
       onText(d) { if (either.aborted) return; if (t.version !== undefined) drop(); t.answer += d; bump(); }, onToolCall() { if (!either.aborted) t.answer = ""; } })]);
     drop(); if (waiting) publish(waiting);
     const say = added.findLast((m) => m.role === "assistant"); t.answer = (typeof say?.content === "string" && say.content.trim()) || t.answer;
-    c.messages = [...asked, ...added]; t.state = "done";
+    c.messages = [...asked.slice(0, -1), { role: "user", content: text }, ...added]; t.state = "done";
   } catch (e) {
     drop(); if (waiting) publish(waiting);
-    t.state = signal.aborted ? "stopped" : enough.signal.aborted ? "done" : "failed"; t.answer = t.state === "done" ? `${c.versions[t.version!].name} is ready.` : "";
+    t.state = signal.aborted ? "stopped" : enough.signal.aborted ? "done" : "failed"; t.answer = t.state === "done" ? said || `${c.versions[t.version!].name} is ready.` : "";
     if (t.state === "failed") {
       const s = answeringState(client.state);
       t.problem = e instanceof WalletRequestError || navigator.onLine === false ? failureText(e, { account: s?.providerName ?? "Your AI", host: client.walletHost, messages: builtInFailureMessages.en }) : `Your AI stopped answering. ${(e as Error).message}`;

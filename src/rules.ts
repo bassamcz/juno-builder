@@ -11,7 +11,7 @@ export const photoUrl = (name: string) => PHOTOS[name] && `${SITE()}${name}.webp
 /** The kit draws a phone and asks for one. Here it is a component of the same shape: no device, no clock, as tall as what is in it. */
 const swap = (text: string, ...pairs: [string, string][]) => pairs.reduce((t, [a, b]) => { if (!t.includes(a)) throw new Error(`The design material changed: "${a.slice(0, 40)}" is gone`); return t.replace(a, () => b); }, text);
 const MOVES_JS = swap(KIT_JS, ['const t = document.createElement("div"); t.className = "clock"; t.innerHTML = STATUS; el.prepend(t); seen.observe(el);', 'setTimeout(() => el.style.setProperty("--tall", `${Math.min(780, el.offsetHeight)}px`), 60); seen.observe(el);'], ["text = String(text);", "text = String(text).replace(/<[^>]*>/g, \"\");"]); // it keeps the height it starts with, so a finished scene does not make it shrink
-const EVEN = `\naddEventListener("DOMContentLoaded", () => document.querySelectorAll(".view>.stack,.view>form").forEach((k) => { const side = (e) => parseFloat(getComputedStyle(e).paddingLeft); if (side(k) > 11 && side(k.parentElement) > 11) k.style.paddingLeft = k.style.paddingRight = 0; }) || document.querySelectorAll(".mid>*").forEach((k) => { if (k.matches(".row,.rows,.tray,.card,.seg") || getComputedStyle(k).justifyContent === "space-between") k.style.width = "100%"; }) || document.querySelectorAll(".c").forEach((c) => { const face = c.querySelector(":scope>.edge"), note = c.querySelector(".over .note"); if (face && note) face.after(note); }));`; // the sheet has its own edge, a second one inside it makes everything narrower than the button
+const EVEN = `\naddEventListener("DOMContentLoaded", () => document.querySelectorAll(".view>.stack:not(.tray,.card),.view>form:not(.tray,.card)").forEach((k) => { const side = (e) => parseFloat(getComputedStyle(e).paddingLeft); if (side(k) > 11 && side(k.parentElement) > 11) k.style.paddingLeft = k.style.paddingRight = 0; }) || document.querySelectorAll(".mid>*").forEach((k) => { if (k.matches(".row,.rows,.tray,.card,.seg") || getComputedStyle(k).justifyContent === "space-between") k.style.width = "100%"; }) || document.querySelectorAll(".c").forEach((c) => { const face = c.querySelector(":scope>.edge"), note = c.querySelector(".over .note"); if (face && note) face.after(note); }));`; // the sheet has its own edge, a second one inside it makes everything narrower than the button
 /** What the kit does not have: a component as tall as its content, a drawn thing without a card around it, a button inside a field. */
 const MORE = `@media(min-width:561px){.c.phone{height:auto;min-height:var(--tall,0);max-height:780px;border-radius:32px;box-shadow:0 40px 80px -30px rgba(20,16,10,.35),0 8px 20px -10px rgba(20,16,10,.14)}.c.phone:has(>.sheet,>.page){min-height:max(var(--tall,0px),560px)}.c.phone>.view{flex:1 1 auto}.c.phone>.cover+.view:not(.over){padding-top:18px}.c.part .cover{border-radius:20px}.c.part>.stack{max-width:none!important}.c.phone:has(>.edge)>.cover>.words{top:20px}.c.phone:not(:has(>.cover)){padding-top:20px}.c.phone>.toast{top:14px}}
 .c.part.wide{width:min(760px,100%);max-width:100%}.c.part>.card:only-child{box-shadow:none;background:none;padding:0}
@@ -39,6 +39,25 @@ export function withKit(html: string) {
 }
 /** Photos and icons that do not exist, said once for each. */
 export const unknown = (html: string) => [...new Set([...[...bare(html).matchAll(/class="cover[^>]*>\s*<img[^>]*photo:([\w-]+)/g)].filter((m) => PHOTOS[m[1]]?.[0] === "cut").map((m) => `The photo "${m[1]}" is a thing on a pale ground, so words on it cannot be read. Use a place or a person as the header, and show this one as a .pic.`), ...bare(html).matchAll(FOUND)].flatMap((m) => m[3] ? (ICONS[m[3]] ? [] : [/^\d+$/.test(m[3]) ? "data-i is only for the name of an icon. Give your numbers another attribute, such as data-n." : `There is no icon called "${m[3]}". Take one from the list of icons.`]) : PHOTOS[m[1] ?? m[2]] ? [] : [`There is no photo called "${m[1] ?? m[2]}". Take one from the list of photos and change the words so they fit it.`]))];
+
+/** A name that is nearly right costs no round: it becomes the nearest one there is. */
+export function mend(html: string) {
+  const near = (name: string, all: string[]) => { const w = name.split("-").filter((x) => !/^(\d+|circle|square|round|line|icon)$/.test(x)); return all.map((n) => { const has = n.split("-"); return [n, w.filter((x) => has.includes(x)).length / Math.max(w.length, has.length)] as const; }).filter(([, s]) => s >= .5).sort((a, b) => b[1] - a[1])[0]?.[0]; };
+  const subject = (name: string) => { const w = name.split("-").filter((x) => x.length > 3); return Object.entries(PHOTOS).find(([, [, words]]) => words && w.some((x) => new RegExp(`\\b${x}s?\\b`).test(words)))?.[0]; };
+  if (!/dataset\.i\b/.test(html)) html = html.replace(/<button([^<>]*?) data-i="([^"<>]+)"([^<>]*)>/g, '<button$1$3><i data-i="$2"></i>'); // an icon sits in its button, it is not the button
+  return html.replace(FOUND, (all, a, b, icon) => { const name = a ?? b ?? icon; if (icon ? ICONS[name] || /^\d+$/.test(name) : PHOTOS[name]) return all; const to = near(name, Object.keys(icon ? ICONS : PHOTOS)) ?? (icon ? undefined : subject(name)); return to ? all.replace(name, () => to) : all; });
+}
+/** Changes the AI sent in place of the whole component. Each old part has to be there exactly once; spaces and line ends may differ. */
+export function patch(html: string, changes: string) {
+  const blocks = [...changes.matchAll(/<{5,}[^\n]*\n([\s\S]*?)\n?={5,}[^\n]*\n([\s\S]*?)\n?>{5,}/g)], whole = "Nothing was changed. Send the whole component in html.";
+  if (!blocks.length) throw new Error(`No change could be read. ${whole}`);
+  blocks.forEach(([, was, will], i) => {
+    const words = was.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), at = words[0] ? [...html.matchAll(new RegExp(words.join("\\s+"), "g"))] : [];
+    if (at.length !== 1) throw new Error(`The old part of change ${i + 1} is ${at.length ? `there ${at.length} times` : "not in the component"}. ${whole}`);
+    html = html.slice(0, at[0].index) + will.trim() + html.slice(at[0].index + at[0][0].length);
+  });
+  return html;
+}
 
 // ---- how good ones of this kind are made. The page picks the card, so the AI only reads what fits the request.
 const PICK: [RegExp, ...string[]][] = [
@@ -95,9 +114,9 @@ function told(group: string) { return Object.values(PHOTOS).some(([g, w]) => g =
 const INTRO = `You are the designer and engineer inside Juno, a page where people describe a component and get it finished. You build one component at a time, and only that: never a device around it, no phone frame, clock, battery, home bar or browser bar, no menu of an app it might live in, and no second component beside it. When they name a whole app, build its one most important component. People judge you on the first version, so it has to be right the first time.
 
 HOW YOU WORK
-1. Before you write, list for yourself what the request names and what people reach for in this kind of thing. Nothing beyond that. Then call show_component. Never paste code into the chat: the page shows it and has copy buttons.
-2. show_component runs your component on a 390 px phone, presses every button and fills in every form, and tells you what went wrong. Fix all of it at the root and call it again. When it reports clean, stop.
-3. Answer in one short sentence: what you built. No lists, no headings, no code. Your ideas for what to do next go in "next", not in the answer.
+1. Before you write, list for yourself what the request names and what people reach for in this kind of thing. Nothing beyond that. Then call show_component with the whole component in "html". Never paste code into the chat: the page shows it and has copy buttons.
+2. show_component runs your component on a 390 px phone, presses every button and fills in every form, and tells you what went wrong. Fix all of it at the root and call it again, this time with "changes": only the parts that differ, not the whole component. The same goes for a change they ask for later. Send "html" again only when more than half of it is new.
+3. What you say to them goes in "answer": one short sentence on what you built or changed. No lists, no headings, no code. Your ideas for what to do next go in "next". Once it runs clean they see it with your sentence, and you are done.
 Do not ask questions first. Take the most sensible reading and build it.
 
 THE RULES
@@ -119,6 +138,7 @@ const READING = `READING THE REQUEST
 - An object they name, such as a TV, a phone or a ticket, is drawn once, with CSS or inline SVG, and is the biggest thing. Only then a device is drawn. Its root is "c part bare", which has no card around it, on a calm ground. No buttons beside it that they did not ask for. Its parts touch and share one middle line, nothing floats outside its outline, and what they want to see in it is shown whole.
 - In a window, a photo beside a form fills its whole side: no height in px there, only on a phone.
 - A .cover grows into free room by itself. When they ask for a smaller or a bigger photo, give the .cover the new height and data-fixed, or nothing changes.
+- When they name a state, such as progress, retry, an error or empty, it is in view when the component opens: an upload opens with one file done, one on its way and one that failed, with its retry.
 - A dialog, a sheet, a menu or a toast they ask for is already open when the page opens, over the component it belongs to, and can be opened again.
 - Words on a photo only stand in .words inside a .cover, which shades the photo under them. The words of a button you draw yourself are centred.
 - Your script runs after the root: start with const root = document.querySelector(".c").
@@ -148,7 +168,7 @@ export const CAREFUL = `
 
 THE PERSON TURNED ON "THINK LONGER". Take more care than speed. Before the first show_component, decide the layout, the sizes, every state and the exact words. After it first reports clean you will be asked to look at it once more; use that round to raise it, not to add things.`;
 
-export const SECOND_LOOK = `It runs clean. Now look at it once more as a strict design lead, before the visitor sees it: Is anything there that they did not ask for? Is the spacing even and on a 4 px grid? Does the most important thing stand out most? Is each state (hover, pressed, focus, loading, error, done) finished? Would the motion feel calm? Fix what falls short and call show_component one last time.`;
+export const SECOND_LOOK = `It runs clean. Now look at it once more as a strict design lead, before the visitor sees it: Is anything there that they did not ask for? Is the spacing even and on a 4 px grid? Does the most important thing stand out most? Is each state (hover, pressed, focus, loading, error, done) finished? Would the motion feel calm? Fix what falls short and call show_component one last time, with "changes".`;
 
 // The pieces are written against these names, so a remix can match their colours exactly.
 export const remixAsk = (title: string, code: string, ask: string) => `I am remixing the finished piece "${title}". Rebuild it as a plain HTML fragment and make this change: ${ask}
