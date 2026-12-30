@@ -17,7 +17,7 @@ const MORE = `@media(min-width:561px){.c.phone{--sky:0px;height:auto;min-height:
 .c.part.wide{width:min(760px,100%);max-width:100%}
 .c :is(.mono,.bars-x,.bars>.tip){font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:0}
 .c.part.bare{background:none;box-shadow:none;padding:0;border-radius:0}
-.c.phone>*{align-content:start}.c .seg{max-height:60px}.c .seg>button{text-align:center!important}
+.c.phone>*{align-content:start}.c .seg{max-height:60px}.c .seg>button{text-align:center!important}.c.calm .btn.ghost.ghost{background:none!important;color:var(--ink);box-shadow:none}
 .c.part.dark:not(.bare){box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.6)}@media(min-width:561px){.c.phone.dark{box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.6)}}
 .with-icon{position:relative;display:block}.with-icon .input{padding-right:52px}.with-icon .round{position:absolute;right:4px;top:4px;background:none!important}
 .c :where(button:not(:has(*))){text-align:center}
@@ -157,9 +157,15 @@ const READING = `READING THE REQUEST
 const STARTS: [RegExp, string, string, string, string[]][] = [
   [/\bdashboard/i, "window", "dashboard", "dashboard", ["Glasshouse", "Hana", "Red headphones"]],
   [/\b(music|audio|podcast|radio) ?(player|app)|\bplayer\b|\bnow playing/i, "part", "player", "music player", ["Slow Orange", "Marta Vale", "Mint Record"]],
+  [/\bcheck[ -]?out\b|\bpayment (form|page|screen|sheet)\b/i, "part", "checkout", "checkout", ["Potting Shed", "Ines Carvalho", "LF-20931"]],
 ];
+/** Our checkout was drawn on Wed 30 Dec and offers that day, the next one and three days on. Whoever asks later gets their own days. */
+const DAYS: Record<string, number> = { "Wed 30 Dec": 0, "Thu 31 Dec": 1, "Sat 2 Jan": 3, "30": 0, "31": 1, "2": 3 };
+export const dated = (html: string, now = new Date()) => html.replace(/(Wed 30 Dec|Thu 31 Dec|Sat 2 Jan)|(?<=class="tile"(?: id="dayTile")?>|\bn: ")(30|31|2)(?=[<"])/g, (was) => {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + DAYS[was]), part = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-GB", o);
+  return was.length < 3 ? `${d.getDate()}` : `${part({ weekday: "short" })} ${d.getDate()} ${d.toLocaleDateString("en-US", { month: "short" })}`; });
 export const startFor = (ask: string, frame: string, careful: boolean) => { const s = STARTS.find(([re, f]) => f === frame && re.test(ask) && (careful || f === "part")); // a whole dashboard made over looks better but takes a minute or two, so only when they turned on "Think longer"
-  return s && { name: s[3], html: EXAMPLES[s[2]], gone: s[4] }; };
+  return s && { name: s[3], html: s[2] === "checkout" ? dated(EXAMPLES.checkout) : EXAMPLES[s[2]], gone: s[4] }; };
 export const startAsk = (text: string, s: { html: string; gone: string[] }) => `${text}
 
 (To start from, here is a finished component of ours of the same kind. Its craft is right, its content belongs to somebody else. Send "changes" that make it theirs: another shop, person or thing, other names, numbers, words and photos, another --main colour, and everything they asked for that it lacks. Take out what does not fit their request. None of this may be left: ${s.gone.join(", ")}. If it does not fit what they asked for, leave it and send your own component in html.)
