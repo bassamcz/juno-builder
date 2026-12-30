@@ -1,0 +1,267 @@
+// The component runs in a frame with no access to the page, the visitor's sign in or the network. What the frame runs is
+// what the copy buttons give, so a component never works here and breaks at home.
+
+import { measure, SIZES, type Screen } from "./sketch";
+
+export type Version = { name: string; html: string; background: string; screen?: Screen; full?: boolean; next?: string[] };
+/** `full` is how chats from before the screens said it. */
+export const screenOf = (v: Version): Screen => v.screen ?? (v.full ? "web" : "part");
+export type Problem = { plain: string; fix: string };
+export type Report = { problems: Problem[]; pressed: number; width: number; height: number };
+
+const BASE = `*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+:where(.c :is(h1,h2,h3,h4,p,ul,ol,figure,fieldset)){margin:0;padding:0}
+:where(.c :is(button,input,select,textarea)){font:inherit;color:inherit;letter-spacing:inherit}
+:where(.c svg[viewBox="0 0 24 24"]:not([width])){flex:none;width:20px;height:20px}
+:where(.c button){padding:0;border:0;background:none;cursor:pointer}`;
+
+const dedent = (s: string) => {
+  const lines = s.replace(/^\s*\n|\s+$/g, "").split("\n");
+  const pad = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^\s*/)![0].length));
+  return lines.map((l) => l.slice(Number.isFinite(pad) ? pad : 0)).join("\n");
+};
+
+export function split(html: string) {
+  const css: string[] = [], js: string[] = [];
+  const rest = html
+    .replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, (_, t) => (css.push(dedent(t)), ""))
+    .replace(/<script[^>]*>([\s\S]*?)<\/script>/gi, (_, t) => (js.push(dedent(t)), ""))
+    .replace(/<[a-z][^>]*>/i, (tag) => /\bclass="([^"]* )?c[ "]/.test(tag) ? tag : /\bclass="/.test(tag) ? tag.replace('class="', 'class="c ') : tag.replace(/^<[\w-]+/, '$& class="c"')); // some models name the root themselves, and the kit and the sizes hang on "c"
+  return { html: dedent(rest), css: `${BASE}\n${css.join("\n\n")}`, js: js.join("\n\n") };
+}
+
+/** A colour or a gradient, and nothing that could load a file or end the rule. */
+export const backdrop = (s: unknown) => typeof s === "string" && s.length < 1500 && !/[;{}<>\\]|url|image|\/\*/i.test(s) && CSS.supports("background", s) ? s : "#ffffff";
+export const isDark = (bg: string) => { const l = (bg.match(/#[0-9a-f]{6}/gi) ?? ["#ffffff"]).map((hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10; }); return l.reduce((a, b) => a + b) / l.length < 128; };
+const FULL = `body{display:block;padding:0;place-items:normal}
+body>.c{width:100%;max-width:none;min-height:100vh;min-height:100dvh}`;
+const body = (bg: string) => `:root{color-scheme:${isDark(bg) ? "dark" : "light"}}
+body{margin:0;min-height:100vh;min-height:100dvh;padding:24px;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:${bg}}`;
+
+/** The whole component as one page that opens on its own. `head` is only for the frame. */
+/** What the CSS tab adds for a component that owns the page around it. */
+export const around = (v: Version) => (v.background.includes("gradient") ? `body{background:${v.background}}\n` : "") + (screenOf(v) !== "part" ? FULL + "\n" : "");
+
+export function page(v: Version, head = "") {
+  const { name, html, background } = v, p = split(html);
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${name.replace(/[<&]/g, "")}</title>
+${head}<style>
+${body(background)}
+${p.css}
+${screenOf(v) !== "part" ? FULL + "\n" : ""}</style>
+</head>
+<body>
+${p.html}
+${p.js ? `<script>\n${p.js}\n</script>\n` : ""}</body>
+</html>
+`;
+}
+
+// Runs inside the frame, so it may use nothing from outside itself.
+function watch(token: string, press: boolean, measure: (d: Document) => unknown) {
+  const problems: { plain: string; fix: string }[] = [];
+  const add = (plain: string, fix: string) => { if (problems.length < 10 && !problems.some((p) => p.fix === fix)) problems.push({ plain, fix }); };
+  addEventListener("error", (e) => /-extension:/.test(e.filename) || add("a script error", `Script error: ${e.message || "a resource failed to load"}`));
+  addEventListener("unhandledrejection", (e) => add("a script error", `Promise rejected: ${e.reason?.message ?? e.reason}`));
+  addEventListener("securitypolicyviolation", (e) => add("something that does not work on its own", e.effectiveDirective === "form-action" ? "A form was sent away from the page. Call preventDefault on submit." : `It tried to load ${e.blockedURI}. Nothing may be loaded from outside.`));
+  document.addEventListener("click", (e) => { if ((e.target as Element).closest?.("a[href]")) e.preventDefault(); }); // a link would open a page inside the frame
+  for (const f of ["alert", "confirm", "prompt"] as const) (window as any)[f] = () => add("a browser pop up", `${f}() is not allowed. Show the message inside the component.`);
+  Object.defineProperty(SVGElement.prototype, "hidden", { configurable: true, get() { return this.hasAttribute("hidden"); },
+    set(v) { this.toggleAttribute("hidden", Boolean(v)); add("two icons showing at once", "svg.hidden does nothing in browsers, because SVG has no hidden property. Switch the icon with a class or an aria attribute on its button."); } });
+  if (!press) { // on the page: says where its parts are, so the shape on the stage can match
+    const tell = () => { const long = document.documentElement.scrollHeight; parent.postMessage({ juno: token, bones: measure(document), long: long > innerHeight ? long : 0 }, "*"); };
+    addEventListener("resize", () => tell());
+    addEventListener("load", () => setTimeout(tell, 60));
+    addEventListener("message", (e) => { if (e.source === parent && e.data?.juno === token && e.data.ask === "bones") tell(); });
+    return;
+  }
+
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const vis = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && (el as any).checkVisibility({ opacityProperty: true, visibilityProperty: true }); };
+  const text = (el: Element) => ((el as HTMLElement).innerText ?? "").trim();
+  const called = (el: Element) => `<${el.tagName.toLowerCase()}> "${(el.getAttribute("aria-label") || text(el) || (el as HTMLInputElement).name || el.className || "").toString().replace(/\s+/g, " ").slice(0, 40)}"`;
+  const dot = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+  const seen = new Map<string, number[]>();
+  const rgba = (c: string) => { let v = seen.get(c); if (!v) { dot.clearRect(0, 0, 1, 1); dot.fillStyle = c; dot.fillRect(0, 0, 1, 1); v = [...dot.getImageData(0, 0, 1, 1).data]; v[3] /= 255; seen.set(c, v); } return v; };
+  const over = (a: number[], b: number[]) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const light = (c: number[]) => [0.2126, 0.7152, 0.0722].reduce((s, w, i) => { const v = c[i] / 255; return s + w * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
+
+  function contrast() {
+    const see = document.createElement("style"); see.textContent = "*{pointer-events:auto!important}"; document.head.append(see); // so pills drawn behind text are found
+    for (const el of document.body.querySelectorAll<HTMLElement>("*")) {
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) || !vis(el) || el.closest("svg,script,style,:disabled,[aria-disabled=true]")) continue;
+      const r = el.getBoundingClientRect(), stack = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2), at = stack.indexOf(el);
+      if (at < 0) continue;
+      const under: number[][] = []; let skip = false;
+      for (const b of stack.slice(at)) {
+        const s = getComputedStyle(b);
+        if (s.backgroundImage !== "none" || /^(IMG|CANVAS|VIDEO)$/i.test(b.tagName)) { skip = true; break; }
+        const c = rgba(s.backgroundColor); under.push(c); if (c[3] > 0.99) break;
+      }
+      if (skip) continue;
+      const s = getComputedStyle(el), bg = under.reverse().reduce((b, a) => over(a, b), [255, 255, 255, 1]), ink = over(rgba(s.color), bg);
+      const [hi, lo] = [light(bg), light(ink)].sort((a, b) => b - a), ratio = (hi + 0.05) / (lo + 0.05), size = parseFloat(s.fontSize), big = size >= 24 || (size >= 18.6 && Number(s.fontWeight) >= 700);
+      if (ratio < (big ? 2.9 : 4.3)) add("text that is hard to read", `${called(el)} has a contrast of ${ratio.toFixed(1)}. Text needs ${big ? 3 : 4.5}.`);
+    }
+    see.remove();
+  }
+
+  function look(when: string) {
+    for (const el of document.querySelectorAll("[hidden]")) if (getComputedStyle(el).display !== "none") add("something showing that should be hidden", `${when}, ${called(el)} has the hidden attribute but still shows.`);
+    for (const b of document.querySelectorAll("button,[role=button]")) {
+      if (!vis(b)) continue;
+      if (!text(b) && [...b.querySelectorAll("svg")].filter(vis).length > 1) add("two icons showing at once", `${when}, ${called(b)} shows more than one icon at the same time. Show only the one that fits its state.`);
+    }
+  }
+
+  /** Words cut off by their own box, a box that shows none of its words, and words stuck to their neighbour. */
+  function words() {
+    const out = new Map<string, [string, string]>(), lines = (n: Node) => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()]; };
+    const nodes = (el: Element) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), l: Text[] = []; while (w.nextNode()) if (w.currentNode.textContent!.trim() && !w.currentNode.parentElement!.closest("script,style,svg,textarea,select")) l.push(w.currentNode as Text); return l; };
+    const clips = (el: Element) => { const s = getComputedStyle(el); return { x: /hidden|clip/.test(s.overflowX) && s.textOverflow !== "ellipsis", y: /hidden|clip/.test(s.overflowY) && !s.webkitLineClamp?.match(/\d/) }; };
+    for (const el of document.body.querySelectorAll("*")) {
+      const c = clips(el); if ((!c.x && !c.y) || !vis(el)) continue;
+      const b = el.getBoundingClientRect(); let whole = 0, cut = "", any = "";
+      for (const n of nodes(el)) {
+        let up = n.parentElement!; while (up !== el && !clips(up).x && !clips(up).y) up = up.parentElement!;
+        if (up !== el) { whole++; continue; } // a closer box answers for these
+        any ||= n.textContent!.trim();
+        if (!vis(n.parentElement!)) continue;
+        for (const r of lines(n)) {
+          const v = r.height * 0.24, x = [r.left + 1.5, r.right - 1.5], y = [r.top + v, r.bottom - v];
+          if ((c.x && (x[1] <= b.left || x[0] >= b.right)) || (c.y && (y[1] <= b.top || y[0] >= b.bottom))) continue;
+          if ((c.x && (x[0] < b.left - 0.5 || x[1] > b.right + 0.5)) || (c.y && (y[0] < b.top - 0.5 || y[1] > b.bottom + 0.5))) cut ||= n.textContent!.trim().slice(0, 30); else whole++;
+        }
+      }
+      if (cut && (!whole || b.width < 200)) out.set("cut " + called(el), ["text that is cut off", `"${cut}" is cut off by ${called(el)}, which is ${Math.round(b.width)} by ${Math.round(b.height)} px and hides what sticks out. Let the box grow with its text.`]);
+      else if (any && !whole && !cut) out.set("none " + called(el), ["an empty spot where text should be", `${called(el)} holds "${any.slice(0, 30)}" but none of it can be seen: it is moved out of its box or see through. Text must be visible once the motion has ended.`]);
+    }
+    const all = nodes(document.body).filter((n) => vis(n.parentElement!));
+    all.slice(1).forEach((n, i) => {
+      const p = all[i], a = lines(p).at(-1), b = lines(n)[0]; if (!a || !b || /\s$/.test(p.data) || !/^[a-z]{3}/i.test(n.data) || !/[a-z\d]$/i.test(p.data)) return;
+      const gap = b.left - a.right, size = (t: Text) => parseFloat(getComputedStyle(t.parentElement!).fontSize);
+      if (gap > -2 && gap < 4 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4 && Math.abs(size(p) - size(n)) >= 2) out.set("near " + n.data, ["text too close together", `"${p.data.trim().slice(-20)}" and "${n.data.trim().slice(0, 20)}" are ${Math.round(gap)} px apart. Leave at least 8.`]);
+    });
+    return out;
+  }
+  /** A backdrop drawn in a box around the card stops short of the page. */
+  function backdrops() {
+    if (parseFloat(getComputedStyle(document.querySelector(".c") ?? document.body).minHeight) >= innerHeight) return; // a whole page paints its own areas
+    for (const card of document.querySelectorAll(".card")) for (let up = card.parentElement; up && up !== document.body; up = up.parentElement) {
+      const s = getComputedStyle(up), r = up.getBoundingClientRect(), painted = [s, getComputedStyle(up, "::before"), getComputedStyle(up, "::after")].some((x) => x.backgroundImage !== "none") || rgba(s.backgroundColor)[3] > 0;
+      if (painted && vis(up)) return add("a background that stops short of the page", `The background is drawn in ${called(up).split(" ")[0]} around the card, ${Math.round(r.width)} by ${Math.round(r.height)} px, so it ends in the middle of the page. Remove that box and pass its gradient or colour as "background" to show_component, which fills the whole page.`);
+    }
+  }
+  /** Looks twice when something seems wrong, so motion that is still running is not blamed. */
+  async function read(when: string) {
+    const first = words(); if (!first.size) return;
+    await wait(700);
+    const still = words();
+    for (const [k, [plain, fix]] of still) if (first.has(k)) add(plain, `${when}: ${fix}`);
+  }
+
+  async function run() {
+    await wait(450);
+    const root = document.body, all = [...root.querySelectorAll<HTMLElement>("button,a[href],input,select,textarea,[role=button],[role=switch],[role=tab],[role=checkbox],[role=radio],[role=option],[role=menuitem]")];
+    const size = [...root.children].filter((e) => !/^(STYLE|SCRIPT)$/.test(e.tagName)).map((e) => e.getBoundingClientRect());
+    const box = { width: Math.round(Math.max(0, ...size.map((r) => r.width))), height: Math.round(size.reduce((s, r) => s + r.height, 0)) };
+    if (!document.hidden) { // a hidden tab draws nothing, so there is nothing to look at
+      if (!text(root) && !root.querySelector("svg,canvas,input,button")) add("an empty result", "Nothing visible was drawn.");
+      if (document.documentElement.scrollWidth > innerWidth + 1) {
+        const wide = [...root.querySelectorAll("*")].filter((e) => vis(e) && e.getBoundingClientRect().right > innerWidth + 1)[0];
+        add(innerWidth > 700 ? "a part that is too wide" : "a part that is too wide for a phone", `At ${innerWidth} px wide the page scrolls sideways${wide ? `, because of ${called(wide)}` : ""}.`);
+      }
+      look("At rest"); await read("At rest");
+      for (const a of document.getAnimations()) {
+        const t = (a.effect as KeyframeEffect)?.target as Element | null;
+        if (t && a.effect!.getTiming().iterations === Infinity && t.closest("button,[role=button]") && vis(t)) add("a loading spinner running at rest", `${called(t.closest("button,[role=button]")!)} has something spinning before anyone pressed it. Hide it until it loads.`);
+      }
+      for (const el of all) {
+        if (!vis(el)) continue;
+        const kind = (el as HTMLInputElement).type, small = el.getBoundingClientRect();
+        const name = el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.title || text(el) || el.querySelector("svg title,img[alt]") || ("labels" in el && (el as HTMLInputElement).labels?.length);
+        if (!name) add("a control without a name", `${called(el)} has no label. Add a visible label or an aria-label.`);
+        if (el.tagName !== "A" && !/^(checkbox|radio|range|color|hidden|file)$/.test(kind) && small.height < 32) add("a button too small for a thumb", `${called(el)} is ${Math.round(small.height)} px tall. Make it at least 40.`);
+        if (el.scrollWidth > el.clientWidth + 2 && el.matches("button") && getComputedStyle(el).textOverflow !== "ellipsis") add("a label that does not fit", `The label of ${called(el)} is wider than its button.`);
+      }
+      contrast(); backdrops();
+      for (const b of root.querySelectorAll("button")) {
+        const field = /password/i.test(b.getAttribute("aria-label") ?? "") && !text(b) && b.parentElement!.querySelector("input"); if (!field || !vis(b) || !vis(field)) continue;
+        const f = field.getBoundingClientRect(), r = b.getBoundingClientRect(), y = r.top + r.height / 2;
+        if (y < f.top || y > f.bottom || r.right > f.right + 2) add("a show button outside its field", `${called(b)} is not inside the password field. Wrap both in <span class="with-icon">, as in the kit.`);
+      }
+    }
+    // Press everything, then fill in and send every form.
+    if (innerWidth > 700) { // the second look at a whole page, at the size it is made for
+      for (let el = root.querySelector(".c"); el; ) {
+        const s = getComputedStyle(el), r = el.getBoundingClientRect(), kids = [...el.children].filter((k) => !/^(STYLE|SCRIPT)$/.test(k.tagName) && vis(k));
+        if ((parseFloat(s.borderLeftWidth) > 0 || rgba(s.backgroundColor)[3] > 0 || s.boxShadow !== "none") && r.width > 560 && (r.width < innerWidth * 0.95 || r.height < innerHeight * 0.9)) { add("a page squeezed into a box", `They asked for a page, but ${called(el).split(" ")[0]} holds all of it in a box of ${Math.round(r.width)} by ${Math.round(r.height)} px in a window of ${innerWidth} by ${innerHeight}. Remove the box: no max-width, border, radius or shadow around the whole. Its areas fill the window, 100% wide and 100dvh tall.`); break; }
+        el = kids.length === 1 ? kids[0] : null;
+      }
+      return parent.postMessage({ juno: token, problems, pressed: 0, ...box }, "*");
+    }
+    let pressed = 0, asked = false; // choosing a file opens the computer's own window, which counts as an answer
+    document.addEventListener("click", (e) => { if ((e.target as Element).matches?.("input[type=file]")) { asked = true; e.preventDefault(); } }, true);
+    const state = () => root.innerHTML + [...root.querySelectorAll("input,textarea,select")].map((i: any) => i.value + i.checked + i.type).join() + scrollY;
+    const done = (el: Element) => ["aria-selected", "aria-pressed", "aria-checked", "aria-current"].some((k) => /^(true|page|step)$/.test(el.getAttribute(k) ?? "")) || (el as HTMLInputElement).checked;
+    for (const el of all) {
+      if (pressed >= 10 || performance.now() > 9000) break; // a slow computer is not a broken script
+      const type = (el as HTMLInputElement).type;
+      if (!el.isConnected || !vis(el) || el.matches(":disabled,[aria-disabled=true],a,select,textarea") || (el.matches("input") && !/^(checkbox|radio|button)$/.test(type)) || (type === "submit" && el.closest("form"))) continue;
+      const was = done(el), before = state(), focus = document.activeElement;
+      asked = false; let moved = false; const start = () => { moved = true; }; addEventListener("transitionrun", start, true); addEventListener("animationstart", start, true);
+      const name = called(el);
+      el.click(); pressed++;
+      await wait(260);
+      removeEventListener("transitionrun", start, true); removeEventListener("animationstart", start, true);
+      if (!was && !moved && !asked && state() === before && document.activeElement === focus && !document.getAnimations().length) add("a button that does nothing", `Pressing ${name} changes nothing anyone can see. Make it do its job, or remove it.`);
+      if (!document.hidden) { look(`After pressing ${name}`); await read(`After pressing ${name}`); }
+    }
+    for (const form of document.forms) {
+      if (!vis(form)) continue; // the form of a tab nobody can see
+      form.requestSubmit(); await wait(80);
+      for (const i of form.querySelectorAll<HTMLInputElement>("input,textarea,select")) {
+        if (/^(checkbox|radio)$/.test(i.type)) { if (!i.checked) i.click(); continue; }
+        if (/^(hidden|file|submit|button|range|color)$/.test(i.type)) continue;
+        i.value = i.matches("select") ? [...(i as unknown as HTMLSelectElement).options].findLast((o) => o.value)?.value ?? "" : { email: "ana@northwind.co", password: "Harbour-42-lane", tel: "+420 601 234 567", number: "12", date: "2027-03-14", url: "https://northwind.co" }[i.type] ?? "Northwind";
+        i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      const before = state(); form.requestSubmit(); await wait(200); pressed++;
+      if (state() === before && form.checkValidity()) add("a form that does nothing", "Sending the filled in form changes nothing. Show loading, then the done state.");
+      if (!document.hidden) { look("After sending the form"); await read("After sending the form"); }
+    }
+    parent.postMessage({ juno: token, problems, pressed, ...box }, "*");
+  }
+  addEventListener("load", () => run().catch((e) => { add("a script error", `The check stopped: ${e.message}`); parent.postMessage({ juno: token, problems, pressed: 0, width: 0, height: 0 }, "*"); }));
+}
+
+const CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'">
+<style>html{scrollbar-width:none}</style>
+`;
+export const live = (v: Version, token = "", press = false) => page(v, `${CSP}<script>(${watch})(${JSON.stringify(token)},${press},${measure})</script>\n`);
+
+/** Runs the component at phone size, presses everything and says what is wrong. A page is also seen at the size it is made for. */
+export async function check(v: Version, signal: AbortSignal): Promise<Report> {
+  const screen = screenOf(v), [phone, wide] = await Promise.all([run(v, signal, SIZES.phone), (screen === "web" || screen === "tablet") && run(v, signal, SIZES[screen])]);
+  if (wide) phone.problems.push(...wide.problems.filter((l) => !phone.problems.some((p) => p.plain === l.plain)));
+  return phone;
+}
+function run(v: Version, signal: AbortSignal, [width, height]: [number, number]): Promise<Report> {
+  return new Promise((resolve, reject) => {
+    const token = crypto.randomUUID(), f = document.createElement("iframe");
+    const end = (r: Report | null) => { removeEventListener("message", hear); signal.removeEventListener("abort", stop); clearTimeout(timer); f.remove(); r ? resolve(r) : reject(signal.reason); };
+    const hear = (e: MessageEvent) => { if (e.source === f.contentWindow && e.data?.juno === token) end(e.data); };
+    const stop = () => end(null);
+    const timer = setTimeout(() => end({ problems: [{ plain: "a script that never finishes", fix: "The component did not answer within 20 seconds. A script may be stuck in a loop." }], pressed: 0, width: 0, height: 0 }), 20000);
+    addEventListener("message", hear); signal.addEventListener("abort", stop);
+    f.className = "check"; f.style.cssText = `width:${width}px;height:${height}px`; f.title = "Phone check"; f.tabIndex = -1; f.setAttribute("aria-hidden", "true"); f.setAttribute("sandbox", "allow-scripts allow-forms");
+    f.srcdoc = live(v, token, true);
+    document.body.append(f); // inside the window but see through: browsers stop drawing frames that are off screen
+  });
+}
