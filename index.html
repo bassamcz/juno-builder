@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <meta charset="utf-8">
+<!-- A built component runs in a closed box. This also stops it from loading another site inside that box. -->
+<meta http-equiv="Content-Security-Policy" content="frame-src 'self'; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Juno: build a component with your own AI</title>
 <meta name="description" content="Say what you need. Your own AI builds the component by Juno's rules, and you take the code home.">
@@ -9,5 +11,5 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23202020'/%3E%3Cpath d='M9.500 4v5.500a2 2 0 0 1-4 0' fill='none' stroke='white' stroke-width='1.600' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="app.css?v=bb95a531">
 <div id="app"></div>
-<script type="module" src="app.js?v=361ac764"></script>
+<script type="module" src="app.js?v=5cd7e94d"></script>
 </html>

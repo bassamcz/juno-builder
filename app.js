@@ -928,7 +928,7 @@ addEventListener("DOMContentLoaded", () => document.querySelectorAll(".view>.sta
 .c.part.wide{width:min(760px,100%);max-width:100%}
 .c :is(.mono,.bars-x,.bars>.tip){font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:0}
 .c.part.bare{background:none;box-shadow:none;padding:0;border-radius:0}
-.c.phone>*{align-content:start}.c .seg{max-height:60px}
+.c.phone>*{align-content:start}.c .seg{max-height:60px}.c .seg>button{text-align:center!important}
 .c.part.dark:not(.bare){box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.6)}@media(min-width:561px){.c.phone.dark{box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.6)}}
 .with-icon{position:relative;display:block}.with-icon .input{padding-right:52px}.with-icon .round{position:absolute;right:4px;top:4px;background:none!important}
 .c :where(button:not(:has(*))){text-align:center}
