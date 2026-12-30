@@ -77,7 +77,10 @@ const loadModels = () => models ??= fetch("https://openrouter.ai/api/v1/models")
 
 function ModelButton() {
   const { state, client, openPicker } = useAiConnect(), on = answeringState(state), [open, setOpen] = useState(false);
-  if (!on) return <button type="button" className="pill" onClick={openPicker}><Sparkles /><span>{state.status === "connecting" || state.status === "signingIn" ? "Connecting" : "Choose your AI"}</span></button>;
+  // After a refresh the page looks for the visitor's AI for a moment. It says who that was, and never asks a signed in visitor to sign in.
+  const looking = state.status === "checking", name = state.status === "connected" ? nice(state.model) || state.providerName : "";
+  useEffect(() => { if (name) localStorage["juno-ai"] = name; else if (!/^(checking|connecting|signingIn)$/.test(state.status)) localStorage.removeItem("juno-ai"); }, [name, state.status]);
+  if (!on) return <button type="button" className="pill" onClick={async () => { if (!looking || !answeringState(await client.settledState())) openPicker(); }}><Sparkles /><span>{looking ? localStorage["juno-ai"] || "Choose your AI" : state.status === "connecting" || state.status === "signingIn" ? "Connecting" : "Choose your AI"}</span></button>;
   if (on.account === "openrouter") return <OpenRouter open={open} setOpen={setOpen} />;
   const run = (f: () => unknown) => () => { setOpen(false); void f(); };
   return <Popover.Root open={open} onOpenChange={setOpen}>
