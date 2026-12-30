@@ -289,8 +289,8 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
         i.value = i.matches("select") ? [...(i as unknown as HTMLSelectElement).options].findLast((o) => o.value)?.value ?? "" : { email: "ana@northwind.co", password: "Harbour-42-lane", tel: "+420 601 234 567", number: "12", date: "2027-03-14", url: "https://northwind.co" }[i.type] ?? (i.labels?.[0]?.textContent + i.placeholder).match(/\b[A-Z]{4,}\b/)?.[0] ?? "Northwind"; // "Type DELETE to confirm"
         i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true }));
       }
-      const before = state(); form.requestSubmit(); await wait(200); pressed++;
-      if (state() === before && form.checkValidity() && !document.querySelector(".work,[aria-busy=true]") && ![...document.querySelectorAll(".error,[role=alert]")].some((e) => vis(e) && text(e))) add("a form that does nothing", "Sending the filled in form changes nothing. Show loading, then the done state.");
+      (document.activeElement as HTMLElement | null)?.blur(); const before = state(); form.requestSubmit(); await wait(200); pressed++;
+      if (state() === before && form.checkValidity() && !form.contains(document.activeElement) /* a form that points at the wrong field did answer */ && !document.querySelector(".work,[aria-busy=true]") && ![...document.querySelectorAll(".error,[role=alert]")].some((e) => vis(e) && text(e))) add("a form that does nothing", "Sending the filled in form changes nothing. Show loading, then the done state.");
       if (!document.hidden) { look("After sending the form"); await read("After sending the form"); }
     }
     parent.postMessage({ juno: token, problems, pressed, ...box }, "*");

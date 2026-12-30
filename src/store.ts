@@ -123,7 +123,7 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
       signal.throwIfAborted(); // a wallet may answer after the visitor pressed Stop
       if (t.version !== undefined) { enough.abort(); throw new Error("It is already shown."); } // some models never stop calling
       if (name !== "show_component") throw new Error(`Unknown tool ${name}`);
-      const own = String(args.html ?? "").replace(/<script(?: [^>]*)?>(?:(?!<\/script>)[\s\S])*$/i, "$&\n</script>"); // some forget to close it
+      const own = String(args.html ?? "").replace(/<script(?: [^>]*)?>(?:(?!<\/script>)[\s\S])*$/i, "$&\n</script>").replace(/(<\/script>)[^<]*$/i, "$1"); // some forget to close it, some write their ideas under it
       if (!own.trim()) throw new Error("html is empty.");
       if (own.length > 60000) throw new Error("html is over 60,000 characters. Make the component smaller.");
       const root = split(own).html.match(/<[a-z][^>]*>/i)?.[0] ?? "", asked = backdrop(args.background);
