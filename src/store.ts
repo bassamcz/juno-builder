@@ -3,7 +3,7 @@
 import { AiConnect, answeringState, runConversation, WalletRequestError } from "@tensorpass/aiconnect";
 import type { ChatMessage, ToolSource } from "@tensorpass/aiconnect";
 import { builtInFailureMessages, failureText } from "@tensorpass/aiconnect-react";
-import { bare, CAREFUL, cardsFor, kindNames, mend, patch, PLAIN, SECOND_LOOK, remixAsk, systemFor, unknown, withKit } from "./rules";
+import { bare, CAREFUL, cardsFor, kindNames, mend, patch, PLAIN, SECOND_LOOK, remixAsk, startAsk, startFor, systemFor, unknown, withKit } from "./rules";
 import { backdrop, check, groundOf, isDark, screenOf, split, type Version } from "./frame";
 import { screenFor, type Screen } from "./sketch";
 
@@ -107,10 +107,11 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
   const before = old ?? c.versions.at(-1), code = before && (before.kit ? bare(before.html) : before.html);
   const question = remixed ? remixAsk(remixed.title, codeOf(remixed), text)
     : before ? `${text}\n\n(${old ? "I am looking at an earlier version and want the change made to that one. This is it:" : "This is the whole component as it is now:"})\n${code}` : text;
+  const frame = c.versions.length ? undefined : /web|tablet/.test(screenFor(text)) ? "window" : "part", start = kit && frame ? startFor(text, frame, careful) : undefined;
   const again = c.versions.length > 0;
   const draw = () => remixed ? now(`Rebuilding ${remixed.title} your way`, `Rebuilt ${remixed.title} your way`) : again ? now("Making your change", "Made your change") : now("Drawing it", "Drew it");
 
-  let tries = 0, last = "", source = code ?? "", said = "", looked = false, turned = false, waiting: Version | null = null;
+  let tries = 0, last = "", source = code ?? start?.html ?? "", said = "", looked = false, turned = false, waiting: Version | null = null;
   const publish = (v: Version) => { waiting = null; if (t.version === undefined) t.version = c.versions.push(v) - 1; else c.versions[t.version] = v; if (c.versions.length === 1) c.title = v.name; };
 
   const tools: ToolSource = {
@@ -132,6 +133,7 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
       drafts.set(c.id, v); end(); now("Trying it on a phone and pressing every button", "Tried it on a phone");
       const r = await check(v, signal); signal.throwIfAborted(); tries++;
       if (kit) r.problems.unshift(...unknown(own).map((fix) => ({ plain: "a photo or an icon that does not exist", fix })), ...(/\bc (phone|window|part)\b/.test(root) ? [] : [{ plain: "a missing frame", fix: 'The root needs the class "c phone", "c window" or "c part".' }]));
+      const left = start?.gone.filter((w) => own.includes(w)) ?? []; if (left.length) r.problems.unshift({ plain: "words of the piece it started from", fix: `Still there from the piece: ${left.join(", ")}. Put something of their own in each place.` });
       const found = r.problems.map((p) => p.fix).join("\n- "), same = found === last; last = found;
       if (!found && careful && !looked) {
         looked = true; waiting = v; end("Tried it on a phone and pressed every button"); now("Looking at it once more with fresh eyes", "Looked at it once more with fresh eyes");
@@ -151,13 +153,13 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
     },
   };
 
-  const asked: ChatMessage[] = [...compact(c.messages), { role: "user", content: question }];
-  if (!again) t.steps.push({ doing: "", done: remixed ? `Read ${remixed.title}` : kinds.length ? `Read the rules and how a good ${kindNames(kinds)} is made` : "Read your request and the rules", state: "ok" });
+  const asked: ChatMessage[] = [...compact(c.messages), { role: "user", content: start ? startAsk(text, start) : question }];
+  if (!again) t.steps.push({ doing: "", done: remixed ? `Read ${remixed.title}` : start ? `Read the rules and started from our ${start.name}` : kinds.length ? `Read the rules and how a good ${kindNames(kinds)} is made` : "Read your request and the rules", state: "ok" });
   draw();
   const either = AbortSignal.any([signal, enough.signal]);
   const stopped = new Promise<never>((_, no) => either.addEventListener("abort", () => no(either.reason))); // so Stop does not wait for the wallet
   try {
-    const added = await Promise.race([stopped, runConversation({ session, signal: either, tools, maxSteps: 14, messages: [{ role: "system", content: (kit ? systemFor(kinds, c.versions.length ? undefined : /web|tablet/.test(screenFor(text)) ? "window" : "part") : PLAIN) + (careful ? CAREFUL : "") }, ...asked],
+    const added = await Promise.race([stopped, runConversation({ session, signal: either, tools, maxSteps: 14, messages: [{ role: "system", content: (kit ? systemFor(kinds, frame) : PLAIN) + (careful ? CAREFUL : "") }, ...asked],
       onText(d) { if (either.aborted) return; if (t.version !== undefined) drop(); t.answer += d; bump(); }, onToolCall() { if (!either.aborted) t.answer = ""; } })]);
     drop(); if (waiting) publish(waiting);
     const say = added.findLast((m) => m.role === "assistant"); t.answer = (typeof say?.content === "string" && say.content.trim()) || t.answer;

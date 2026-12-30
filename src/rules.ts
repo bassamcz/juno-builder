@@ -1,6 +1,6 @@
 // Everything the visitor's AI is told. PROMISES is the short list people read on the home page: keep it true to RULES.
 
-import { CARDS, CORE, ICONS, KIT_CSS, KIT_JS, PHOTOS, RULES_TEXT } from "./design";
+import { CARDS, CORE, EXAMPLES, ICONS, KIT_CSS, KIT_JS, PHOTOS, RULES_TEXT } from "./design";
 
 export const PROMISES = ["Real photos, faces and icons", "Loading, error and done included", "Every button does something", "Fits a phone, works with the keyboard", "Moves only to show what changed", "Tried and fixed before you see it"];
 
@@ -11,10 +11,11 @@ export const photoUrl = (name: string) => PHOTOS[name] && `${SITE()}${name}.webp
 /** The kit draws a phone and asks for one. Here it is a component of the same shape: no device, no clock, as tall as what is in it. */
 const swap = (text: string, ...pairs: [string, string][]) => pairs.reduce((t, [a, b]) => { if (!t.includes(a)) throw new Error(`The design material changed: "${a.slice(0, 40)}" is gone`); return t.replace(a, () => b); }, text);
 const MOVES_JS = swap(KIT_JS, ['const t = document.createElement("div"); t.className = "clock"; t.innerHTML = STATUS; el.prepend(t); seen.observe(el);', 'setTimeout(() => el.style.setProperty("--tall", `${Math.min(780, el.offsetHeight)}px`), 60); seen.observe(el);'], ["text = String(text);", "text = String(text).replace(/<[^>]*>/g, \"\");"]); // it keeps the height it starts with, so a finished scene does not make it shrink
-const EVEN = `\naddEventListener("DOMContentLoaded", () => document.querySelectorAll(".view>.stack:not(.tray,.card),.view>form:not(.tray,.card)").forEach((k) => { const side = (e) => parseFloat(getComputedStyle(e).paddingLeft); if (side(k) > 11 && side(k.parentElement) > 11) k.style.paddingLeft = k.style.paddingRight = 0; }) || document.querySelectorAll(".mid>*").forEach((k) => { if (k.matches(".row,.rows,.tray,.card,.seg") || getComputedStyle(k).justifyContent === "space-between") k.style.width = "100%"; }) || document.querySelectorAll(".c").forEach((c) => { const face = c.querySelector(":scope>.edge"), note = c.querySelector(".over .note"); if (face && note) face.after(note); }));`; // the sheet has its own edge, a second one inside it makes everything narrower than the button
+const EVEN = `\naddEventListener("DOMContentLoaded", () => document.querySelectorAll(".view>.stack:not(.tray,.card),.view>form:not(.tray,.card)").forEach((k) => { const side = (e) => parseFloat(getComputedStyle(e).paddingLeft); if (side(k) > 11 && side(k.parentElement) > 11) k.style.paddingLeft = k.style.paddingRight = 0; }) || document.querySelectorAll(".mid>*").forEach((k) => { if (k.matches(".row,.rows,.tray,.card,.seg") || getComputedStyle(k).justifyContent === "space-between") k.style.width = "100%"; }) || document.querySelectorAll(".c.part>.card:only-child").forEach((k) => { const plain = k.appendChild(document.createElement("b")); plain.className = "card"; const a = getComputedStyle(k), same = a.backgroundImage === "none" && a.backgroundColor === getComputedStyle(plain).backgroundColor; plain.remove(); if (same) k.style.cssText += ";box-shadow:none;background:none;padding:0"; }) || document.querySelectorAll(".c").forEach((c) => { const face = c.querySelector(":scope>.edge"), note = c.querySelector(".over .note"); if (face && note) face.after(note); }));`; // the sheet has its own edge, a second one inside it makes everything narrower than the button
 /** What the kit does not have: a component as tall as its content, a drawn thing without a card around it, a button inside a field. */
 const MORE = `@media(min-width:561px){.c.phone{height:auto;min-height:var(--tall,0);max-height:780px;border-radius:32px;box-shadow:0 40px 80px -30px rgba(20,16,10,.35),0 8px 20px -10px rgba(20,16,10,.14)}.c.phone:has(>.sheet,>.page){min-height:max(var(--tall,0px),560px)}.c.phone>.view{flex:1 1 auto}.c.phone>.cover+.view:not(.over){padding-top:18px}.c.part .cover{border-radius:20px}.c.part>.stack{max-width:none!important}.c.phone:has(>.edge)>.cover>.words{top:20px}.c.phone:not(:has(>.cover)){padding-top:20px}.c.phone>.toast{top:14px}}
-.c.part.wide{width:min(760px,100%);max-width:100%}.c.part>.card:only-child{box-shadow:none;background:none;padding:0}
+.c.part.wide{width:min(760px,100%);max-width:100%}
+.c :is(.mono,.bars-x,.bars>.tip){font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:0}
 .c.part.bare{background:none;box-shadow:none;padding:0;border-radius:0}
 .c.phone>*{align-content:start}.c .seg{max-height:60px}
 .c.part.dark:not(.bare){box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.6)}@media(min-width:561px){.c.phone.dark{box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.6)}}
@@ -149,6 +150,18 @@ const READING = `READING THE REQUEST
 - Never a <select>: few choices are a .seg, many are a kit.menu or rows in a sheet.
 - data-i is only the name of an icon, also in your script. The number of a row goes in data-n. An icon button that switches changes its data-i.
 - A toggle or tabs change one thing in place. Never show what both choices give at the same time. Every price has its currency sign and its unit.`;
+
+/** A request of the same kind as a finished piece of ours starts from that piece, and may keep none of these words. */
+const STARTS: [RegExp, string, string, string, string[]][] = [
+  [/\bdashboard/i, "window", "dashboard", "dashboard", ["Glasshouse", "Hana", "Red headphones"]],
+  [/\b(music|audio|podcast|radio) ?(player|app)|\bplayer\b|\bnow playing/i, "part", "player", "music player", ["Slow Orange", "Marta Vale", "Mint Record"]],
+];
+export const startFor = (ask: string, frame: string, careful: boolean) => { const s = STARTS.find(([re, f]) => f === frame && re.test(ask) && (careful || f === "part")); // a whole dashboard made over looks better but takes a minute or two, so only when they turned on "Think longer"
+  return s && { name: s[3], html: EXAMPLES[s[2]], gone: s[4] }; };
+export const startAsk = (text: string, s: { html: string; gone: string[] }) => `${text}
+
+(To start from, here is a finished component of ours of the same kind. Its craft is right, its content belongs to somebody else. Send "changes" that make it theirs: another shop, person or thing, other names, numbers, words and photos, another --main colour, and everything they asked for that it lacks. Take out what does not fit their request. None of this may be left: ${s.gone.join(", ")}. If it does not fit what they asked for, leave it and send your own component in html.)
+${s.html}`;
 
 /** Everything the AI is told for one request. */
 export const systemFor = (kinds: string[], frame?: string) => [INTRO, READING, CORE, LISTS, kinds.length && `HOW GOOD ONES OF THIS KIND ARE MADE. Take only what the request needs, and what they said always wins\n${kinds.map((k) => CARDS[k].text).join("\n\n")}`, frame && `THE ROOT FOR THIS REQUEST. ${frame === "window" ? `It is "c window", also when a note above shows another one. In a window, what a note puts on top of a phone goes on one half, the photo there from top to bottom, and the rest beside it.` : `They asked for a component: "c part" or "c phone", never "c window". Where a note above describes a phone, a window or an app around it, take only the component itself from it.`}`, OTHER].filter(Boolean).join("\n\n");
