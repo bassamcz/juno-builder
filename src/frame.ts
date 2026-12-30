@@ -2,6 +2,7 @@
 // what the copy buttons give, so a component never works here and breaks at home.
 
 import { photoUrl } from "./rules";
+import { SPACE } from "./design";
 import { measure, SIZES, type Screen } from "./sketch";
 
 /** `kit` marks a version made from the kit, which brings its own phone, window and ground. */
@@ -79,7 +80,7 @@ ${p.kit.js ? `<script>\n${p.kit.js}\n</script>\n` : ""}${p.js ? `<script>\n${p.j
 }
 
 // Runs inside the frame, so it may use nothing from outside itself.
-function watch(token: string, press: boolean, measure: (d: Document) => unknown) {
+function watch(token: string, press: boolean, measure: (d: Document) => unknown, space: () => string[]) {
   const problems: { plain: string; fix: string }[] = [];
   const add = (plain: string, fix: string) => { if (problems.length < 10 && !problems.some((p) => p.fix === fix)) problems.push({ plain, fix }); };
   addEventListener("error", (e) => /-extension:/.test(e.filename) || /^ResizeObserver loop/.test(e.message) || add("a script error", `Script error: ${e.message || "a resource failed to load"}`));
@@ -209,6 +210,14 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
     for (const [k, [plain, fix]] of still) if (first.has(k)) add(plain, `${when}: ${fix}`);
   }
 
+  /** Distances, as the kit measures them. Only of what stands still with nothing open over it. */
+  async function spacing(when: string) {
+    if (!made() || document.querySelector(".sheet.on,.drawer.on,.menu,.page.on")) return;
+    const first = space(); if (!first.length) return;
+    await wait(800);
+    const still = space().filter((l) => first.includes(l)); if (still.length) add("uneven spacing", `${when}, distances: ${still.join("; ")}.`);
+  }
+
   async function run() {
     await wait(450);
     const root = document.body, all = [...root.querySelectorAll<HTMLElement>("button,a[href],input,select,textarea,[role=button],[role=switch],[role=tab],[role=checkbox],[role=radio],[role=option],[role=menuitem]")];
@@ -220,8 +229,8 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
         const wide = [...root.querySelectorAll("*")].filter((e) => vis(e) && e.getBoundingClientRect().right > innerWidth + 1)[0];
         add(innerWidth > 700 ? "a part that is too wide" : "a part that is too wide for a phone", `At ${innerWidth} px wide the page scrolls sideways${wide ? `, because of ${called(wide)}` : ""}.`);
       }
-      look("At rest"); await read("At rest");
-      const odd = text(root).match(/.{0,18}(\bNaN\b|\bundefined\b|\[object ).{0,12}/); if (odd) add("a broken value on screen", `It shows "${odd[0].trim()}".`);
+      look("At rest"); await read("At rest"); await spacing("At rest");
+      const odd = text(made() ?? root).match(/.{0,18}(\bNaN\b|\bundefined\b|\[object ).{0,12}/); if (odd) add("a broken value on screen", `It shows "${odd[0].trim()}".`);
       for (const a of document.getAnimations()) {
         const t = (a.effect as KeyframeEffect)?.target as Element | null;
         if (t && a.effect!.getTiming().iterations === Infinity && t.closest("button,[role=button]") && vis(t)) add("a loading spinner running at rest", `${called(t.closest("button,[role=button]")!)} has something spinning before anyone pressed it. Hide it until it loads.`);
@@ -283,6 +292,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
     for (const form of document.forms) {
       if (!vis(form)) continue; // the form of a tab nobody can see
       form.requestSubmit(); await wait(80);
+      if (form.closest(".sheet,.drawer") && !form.closest(".on")) { pressed++; continue; } // it closed its sheet, which is an answer
       for (const i of form.querySelectorAll<HTMLInputElement>("input,textarea,select")) {
         if (/^(checkbox|radio)$/.test(i.type)) { if (!i.checked) i.click(); continue; }
         if (/^(hidden|file|submit|button|range|color)$/.test(i.type)) continue;
@@ -293,6 +303,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
       if (state() === before && form.checkValidity() && !form.contains(document.activeElement) /* a form that points at the wrong field did answer */ && !document.querySelector(".work,[aria-busy=true]") && ![...document.querySelectorAll(".error,[role=alert]")].some((e) => vis(e) && text(e))) add("a form that does nothing", "Sending the filled in form changes nothing. Show loading, then the done state.");
       if (!document.hidden) { look("After sending the form"); await read("After sending the form"); }
     }
+    if (!document.hidden && !problems.length) await spacing("After its buttons were pressed");
     parent.postMessage({ juno: token, problems, pressed, ...box }, "*");
   }
   addEventListener("load", () => run().catch((e) => { add("a script error", `The check stopped: ${e.message}`); parent.postMessage({ juno: token, problems, pressed: 0, width: 0, height: 0 }, "*"); }));
@@ -301,7 +312,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
 const CSP = () => `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: ${new URL("photos/", location.href.split("#")[0]).href}; font-src data:; form-action 'none'">
 <style>html{scrollbar-width:none}</style>
 `;
-export const live = (v: Version, token = "", press = false) => [...lent].reduce((all, [url, data]) => all.replaceAll(url, data), page(v, `${CSP()}<script>(${watch})(${JSON.stringify(token)},${press},${measure})</script>\n`));
+export const live = (v: Version, token = "", press = false) => [...lent].reduce((all, [url, data]) => all.replaceAll(url, data), page(v, `${CSP()}<script>(${watch})(${JSON.stringify(token)},${press},${measure},()=>${SPACE.replace(/;$/, "")})</script>\n`));
 
 /** Runs the component at phone size, presses everything and says what is wrong. A page is also seen at the size it is made for. */
 export async function check(v: Version, signal: AbortSignal): Promise<Report> {

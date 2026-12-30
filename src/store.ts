@@ -139,10 +139,11 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
         looked = true; waiting = v; end("Tried it on a phone and pressed every button"); now("Looking at it once more with fresh eyes", "Looked at it once more with fresh eyes");
         return SECOND_LOOK;
       }
-      if (!found || same || tries >= 5) {
+      const close = tries > 1 && r.problems.every((p) => p.plain === "uneven spacing"); // distances are worth one more round, not a long wait
+      if (!found || same || close || tries >= 5) {
         publish(v);
         end(found ? "Tried it on a phone" : r.pressed ? `Tried it on a phone and pressed ${r.pressed === 1 ? "the button" : `all ${r.pressed} buttons`}` : "Tried it on a phone", found ? `Still there: ${r.problems.map((p) => p.plain).join(", ")}` : undefined, found ? "fix" : "ok");
-        if (found) said = `${said || `${v.name} is here.`} Not right yet: ${[...new Set(r.problems.map((p) => p.plain))].join(", ")}.`;
+        if (found && !close) said = `${said || `${v.name} is here.`} Not right yet: ${[...new Set(r.problems.map((p) => p.plain))].join(", ")}.`;
         enough.abort(); // its sentence came with the component, so nobody waits for one more answer
         return "Shown to the visitor.";
       }
