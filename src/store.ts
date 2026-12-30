@@ -114,7 +114,7 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
   const again = c.versions.length > 0;
   const draw = () => remixed ? now(`Rebuilding ${remixed.title} your way`, `Rebuilt ${remixed.title} your way`) : again ? now("Making your change", "Made your change") : now("Drawing it", "Drew it");
 
-  let tries = 0, last = "", looked = false, waiting: Version | null = null;
+  let tries = 0, last = "", looked = false, turned = false, waiting: Version | null = null;
   const publish = (v: Version) => { waiting = null; if (t.version === undefined) t.version = c.versions.push(v) - 1; else c.versions[t.version] = v; if (c.versions.length === 1) c.title = v.name; };
 
   const tools: ToolSource = {
@@ -129,6 +129,7 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
       const root = split(own).html.match(/<[a-z][^>]*>/i)?.[0] ?? "", asked = backdrop(args.background);
       const made: Pick<Version, "html" | "background" | "screen" | "kit"> = kit ? { kit, html: withKit(own), background: groundOf(own), screen: /\bphone\b/.test(root) ? "phone" : !/\bwindow\b/.test(root) ? "part" : screenFor(text) === "tablet" ? "tablet" : "web" }
         : { html: own, background: /\bdark\b/.test(root) && !asked.includes("gradient") && !isDark(asked) ? "#0f0f0f" : asked, screen: ["part", "web", "tablet", "phone"].includes(String(args.screen)) ? args.screen as Screen : c.versions.length ? screenOf(c.versions.at(-1)!) : screenFor(text) };
+      if (kit && !turned && !c.versions.length && made.screen === "phone" && /web|tablet/.test(screenFor(text))) { turned = true; throw new Error(`They asked for a page on a wide screen, not a phone. Build it again with the root "c window".`); }
       const v: Version = { name: String(args.name || "Your component").slice(0, 48), ...made, next: Array.isArray(args.next) ? args.next.filter((x) => typeof x === "string" && x.trim()).map((x) => (x as string).trim().replace(/\.$/, "")) : [] };
       drafts.set(c.id, v); end(); now("Trying it on a phone and pressing every button", "Tried it on a phone");
       const r = await check(v, signal); signal.throwIfAborted(); tries++;

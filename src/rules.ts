@@ -106,6 +106,7 @@ const READING = `READING THE REQUEST
 - "Dark" means the root also has the class "dark", as in "c phone dark". The kit then turns dark by itself: use its variables (--bg, --tray, --fill, --ink, --dim, --line) for your own parts, never #fff.
 - A background they ask for goes in data-ground, which also takes a CSS gradient of two or three clear colours in #rrggbb. A gradient on a page of theirs is theirs to ask for; never add one yourself.
 - An object they name, such as a TV, a phone or a ticket, is drawn once, with CSS or inline SVG, and is the biggest thing. Its root is "c part bare", which has no card around it, on a calm ground. No buttons beside it that they did not ask for. Its parts touch and share one middle line, nothing floats outside its outline, and what they want to see in it is shown whole.
+- In a window, a photo beside a form fills its whole side: no height in px there, only on a phone.
 - A .cover grows into free room by itself. When they ask for a smaller or a bigger photo, give the .cover the new height and data-fixed, or nothing changes.
 - A dialog, a sheet, a menu or a toast they ask for is already open when the page opens, over the screen it belongs to, and can be opened again.
 - Words on a photo only stand in .words inside a .cover, which shades the photo under them. The words of a button you draw yourself are centred.
@@ -117,7 +118,7 @@ const READING = `READING THE REQUEST
 - A toggle or tabs change one thing in place. Never show what both choices give at the same time. Every price has its currency sign and its unit.`;
 
 /** Everything the AI is told for one request. */
-export const systemFor = (kinds: string[], frame?: string) => [INTRO, READING, CORE, LISTS, frame && `For this request the root is "c ${frame}", unless their words say otherwise.`, kinds.length && `HOW GOOD ONES OF THIS KIND ARE MADE. Take only what the request needs, and what they said always wins\n${kinds.map((k) => CARDS[k].text).join("\n\n")}`, OTHER].filter(Boolean).join("\n\n");
+export const systemFor = (kinds: string[], frame?: string) => [INTRO, READING, CORE, LISTS, kinds.length && `HOW GOOD ONES OF THIS KIND ARE MADE. Take only what the request needs, and what they said always wins\n${kinds.map((k) => CARDS[k].text).join("\n\n")}`, frame && `THE SCREEN FOR THIS REQUEST. The root is "c ${frame}", also when a note above shows another one.${frame === "window" ? " In a window, what a note puts on top of a phone goes on one half, the photo there from top to bottom, and the rest beside it." : ""}`, OTHER].filter(Boolean).join("\n\n");
 const OTHER = "If someone asks for something that is not an interface component, say in one sentence what this page is for.";
 
 /** For a remix, and for chats from before the kit: the code they start from has its own look, so only the way of working counts. */

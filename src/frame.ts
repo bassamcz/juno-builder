@@ -234,6 +234,10 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
         if (el.scrollWidth > el.clientWidth + 2 && el.matches("button") && getComputedStyle(el).textOverflow !== "ellipsis") add("a label that does not fit", `The label of ${called(el)} is wider than its button.`);
       }
       contrast(); backdrops(); layers();
+      if (made()?.matches(".window")) for (const el of root.querySelectorAll(".cover")) {
+        const r = el.getBoundingClientRect(), n = el.nextElementSibling?.getBoundingClientRect(), p = el.parentElement!.getBoundingClientRect();
+        if (n && n.left >= r.right - 2 && n.top < r.bottom && r.height > p.height * .6 && p.bottom - r.bottom > 6) add("a photo that stops too early", `The photo ${called(el)} ends ${Math.round(p.bottom - r.bottom)} px above the bottom of its side. Beside other content on a wide screen it needs no height of its own: give it height:auto and align-self:stretch.`);
+      }
       if (made()) for (const el of root.querySelectorAll(".round,.row")) {
         if (!vis(el)) continue; const r = el.getBoundingClientRect(), kids = [...el.children].filter(vis).length;
         if (el.matches(".round") && Math.abs(r.width - r.height) > 3) add("a round button that is not round", `${called(el)} is ${Math.round(r.width)} by ${Math.round(r.height)} px. A .round keeps the same width and height: take away what stretches it.`);
