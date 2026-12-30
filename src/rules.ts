@@ -14,6 +14,7 @@ const MORE = `.c.part.bare{background:none;box-shadow:none;padding:0;border-radi
 .c.window:not(:has(>.side)){display:block;overflow:auto;scrollbar-width:none}
 .c.window:not(:has(>.side))>:first-child:not(:has(~:not(.sheet,.drawer,.scrim,.toast))){min-height:100%!important}
 .c .roll{gap:0}
+.c.phone>*{align-content:start}.c .seg{max-height:60px}
 .c>.cover[style*=height]{min-height:150px}
 .dark .input{background:var(--fill)}
 .round.main{display:grid;flex:none;gap:0;padding:0;overflow:hidden}
@@ -34,7 +35,7 @@ export function withKit(html: string) {
   return `<style data-kit>\n${css.join("\n")}\n</style>\n<script data-kit>\nconst PHOTOS = ${JSON.stringify(photos)}, ICONS = ${JSON.stringify(icons).replaceAll("</", "<\\/")};\n${KIT_JS}\n</script>\n${own}`;
 }
 /** Photos and icons that do not exist, said once for each. */
-export const unknown = (html: string) => [...new Set([...bare(html).matchAll(FOUND)].flatMap((m) => m[3] ? (ICONS[m[3]] ? [] : [`There is no icon called "${m[3]}". Take one from the list of icons.`]) : PHOTOS[m[1] ?? m[2]] ? [] : [`There is no photo called "${m[1] ?? m[2]}". Take one from the list of photos and change the words so they fit it.`]))];
+export const unknown = (html: string) => [...new Set([...bare(html).matchAll(FOUND)].flatMap((m) => m[3] ? (ICONS[m[3]] ? [] : [/^\d+$/.test(m[3]) ? "data-i is only for the name of an icon. Give your numbers another attribute, such as data-n." : `There is no icon called "${m[3]}". Take one from the list of icons.`]) : PHOTOS[m[1] ?? m[2]] ? [] : [`There is no photo called "${m[1] ?? m[2]}". Take one from the list of photos and change the words so they fit it.`]))];
 
 // ---- how good ones of this kind are made. The page picks the card, so the AI only reads what fits the request.
 const PICK: [RegExp, ...string[]][] = [
@@ -105,6 +106,7 @@ const READING = `READING THE REQUEST
 - "Dark" means the root also has the class "dark", as in "c phone dark". The kit then turns dark by itself: use its variables (--bg, --tray, --fill, --ink, --dim, --line) for your own parts, never #fff.
 - A background they ask for goes in data-ground, which also takes a CSS gradient of two or three clear colours in #rrggbb. A gradient on a page of theirs is theirs to ask for; never add one yourself.
 - An object they name, such as a TV, a phone or a ticket, is drawn once, with CSS or inline SVG, and is the biggest thing. Its root is "c part bare", which has no card around it, on a calm ground. No buttons beside it that they did not ask for. Its parts touch and share one middle line, nothing floats outside its outline, and what they want to see in it is shown whole.
+- A .cover grows into free room by itself. When they ask for a smaller or a bigger photo, give the .cover the new height and data-fixed, or nothing changes.
 - A dialog, a sheet, a menu or a toast they ask for is already open when the page opens, over the screen it belongs to, and can be opened again.
 - Words on a photo only stand in .words inside a .cover, which shades the photo under them. The words of a button you draw yourself are centred.
 - Your script runs after the root: start with const root = document.querySelector(".c").

@@ -19,9 +19,14 @@ export const subscribe = (f: () => void) => (listeners.add(f), () => void listen
 export const snapshot = () => tick;
 const bump = () => { tick++; listeners.forEach((f) => f()); };
 
+// Some chats from the first days were saved without the colours their kit needs.
+const EARLY = `.c{--card:#fff;--fill:#f6f6f6;--line:#e6e6e6;--edge:#d6d6d6;--ink:#1c1c1c;--dim:#636363;--main:#1c1c1c;--main-hover:#363636;--on-main:#fff;--hover:#f3f3f3;--press:#e9e9e9;--good:#15803d;--bad:#c62a2f;
+  width:100%;max-width:360px;color:var(--ink);font:15px/1.5 Geist,-apple-system,system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.c.dark{--card:#191919;--fill:#222;--line:#2c2c2c;--edge:#3d3d3d;--ink:#ededed;--dim:#a3a3a3;--main:#ededed;--main-hover:#fff;--on-main:#141414;--hover:#262626;--press:#303030;--good:#4ade80;--bad:#ff8a8a}`;
 for (const k of Object.keys(localStorage)) if (k.startsWith(KEY)) try {
   const c: Chat = JSON.parse(localStorage[k]);
   for (const t of c.turns) if (t.state === "run") { t.state = "stopped"; t.steps = t.steps.filter((s) => s.state !== "run"); t.problem = "The page closed before this was finished."; remember(c, t); }
+  for (const v of c.versions) if (!v.kit && /<style data-kit>(?![\s\S]*\n\.c\{)/.test(v.html)) v.html = v.html.replace("<style data-kit>", () => `<style data-kit>\n${EARLY}`);
   chats.set(c.id, c);
 } catch { /* a chat this version cannot read stays where it is */ }
 

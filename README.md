@@ -8,8 +8,9 @@ You sign in with your own AI, say what component you need, and it builds it in a
 
 ## How it works
 
-- **Two tools.** The model can read one of ten finished pieces (`get_reference`) and show its work (`show_component`). See `src/store.ts`.
-- **Rules and a kit.** The rules, the prompt and the finished parts it starts from are in `src/rules.ts`.
+- **One tool.** The model shows its work with `show_component` and gets back what to fix. See `src/store.ts`.
+- **Rules picked for the request.** The page reads your words and adds notes on how that kind of thing is built well, such as a checkout or a calendar. See `src/rules.ts`.
+- **A kit.** Styles, moves, 87 icons and 81 photos and faces are in `src/design.ts` and `photos/`. The page adds the parts a component uses, so the model does not write them. The photos and faces are AI generated.
 - **A check before you see it.** The page opens the component at phone size, presses its buttons and sends its forms. What fails goes back to the model to fix, five tries at most. See `src/frame.ts`.
 - **Think longer.** The model looks at its own result a second time before it reaches you.
 - **Remix.** Open a finished piece and ask for a change to it.
