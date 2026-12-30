@@ -58,8 +58,10 @@ function skeleton(canvas: HTMLCanvasElement) {
 }
 
 export type Size = [number, number];
+/** Room for a phone from the kit and the ground it stands on. */
+const STAND: Size = [600, 880];
 /** The size of the window it is shown in. A part gets one of 4 by 3 that grows with it. */
-export const windowOf = (screen: Screen, own?: Size): Size => { if (screen !== "part") return SIZES[screen]; const h = Math.max(600, Math.min(960, Math.max((own?.[1] ?? 0) + 64, ((own?.[0] ?? 0) + 64) * 0.75))); return [Math.round(h * 4 / 3), Math.round(h)]; };
+export const windowOf = (screen: Screen, own?: Size, held?: boolean): Size => { if (held && screen === "phone") return STAND; if (screen !== "part") return SIZES[screen]; const h = Math.max(600, Math.min(960, Math.max((own?.[1] ?? 0) + 64, ((own?.[0] ?? 0) + 64) * 0.75))); return [Math.round(h * 4 / 3), Math.round(h)]; };
 
 type FitProps = { size: Size; screen: Screen; moved: boolean; children?: ReactNode; at?: RefObject<HTMLDivElement | null> };
 /** A window with real measures in the middle of the room, as large as the room allows. On a phone the room itself is the window. */
@@ -69,7 +71,7 @@ export function Fit({ size: [w, h], screen, moved, children, at }: FitProps) {
     const el = ref.current!, room = el.parentElement!, set = () => {
       const { clientWidth: W, clientHeight: H } = room; if (!W) return;
       const fill = innerWidth <= 560, z = fill ? 1 : Math.min((W - 40) / w, (H - 40) / h, 2), [x, y] = fill ? [W, H] : [w, h];
-      Object.assign(el.style, { width: `${x}px`, height: `${y}px`, left: `${(W - x * z) / 2}px`, top: `${(H - y * z) / 2}px`, transform: `scale(${z})`, borderRadius: fill ? "0" : `${(screen === "phone" ? 28 : 12) / z}px` }); el.dataset.zoom = String(z);
+      Object.assign(el.style, { width: `${x}px`, height: `${y}px`, left: `${(W - x * z) / 2}px`, top: `${(H - y * z) / 2}px`, transform: `scale(${z})`, borderRadius: fill ? "0" : `${(w < 400 ? 28 : 12) / z}px` }); el.dataset.zoom = String(z);
     };
     const size = new ResizeObserver(set); size.observe(room); set();
     return () => size.disconnect();

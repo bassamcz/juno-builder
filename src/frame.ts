@@ -1,9 +1,11 @@
 // The component runs in a frame with no access to the page, the visitor's sign in or the network. What the frame runs is
 // what the copy buttons give, so a component never works here and breaks at home.
 
+import { photoUrl } from "./rules";
 import { measure, SIZES, type Screen } from "./sketch";
 
-export type Version = { name: string; html: string; background: string; screen?: Screen; full?: boolean; next?: string[] };
+/** `kit` marks a version made from the kit, which brings its own phone, window and ground. */
+export type Version = { name: string; html: string; background: string; screen?: Screen; kit?: boolean; full?: boolean; next?: string[] };
 /** `full` is how chats from before the screens said it. */
 export const screenOf = (v: Version): Screen => v.screen ?? (v.full ? "web" : "part");
 export type Problem = { plain: string; fix: string };
@@ -22,15 +24,26 @@ const dedent = (s: string) => {
   return lines.map((l) => l.slice(Number.isFinite(pad) ? pad : 0)).join("\n");
 };
 
-export function split(html: string) {
-  const css: string[] = [], js: string[] = [];
+export function split(whole: string) {
+  const css: string[] = [], js: string[] = [], kit = { css: "", js: "" };
+  const html = whole.replace(/<(style|script) data-kit>([\s\S]*?)<\/\1>\n?/g, (_, tag, t) => (kit[tag === "style" ? "css" : "js"] = t.trim(), ""));
   const rest = html
+    .replace(/ data-ground="[^"]*"/, "") // the page around it is painted from the version
+    .replace(/src="photo:([\w-]+)"/g, (all, name) => photoUrl(name) ? `src="${photoUrl(name)}"` : all)
     .replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, (_, t) => (css.push(dedent(t)), ""))
-    .replace(/<script[^>]*>([\s\S]*?)<\/script>/gi, (_, t) => (js.push(dedent(t)), ""))
+    .replace(/<script[^>]*>([\s\S]*?)<\/script>/gi, (_, t) => (js.push(dedent(t).replace(/document\.currentScript\??\.closest\(/g, "document.querySelector(")), ""))
     .replace(/<[a-z][^>]*>/i, (tag) => /\bclass="([^"]* )?c[ "]/.test(tag) ? tag : /\bclass="/.test(tag) ? tag.replace('class="', 'class="c ') : tag.replace(/^<[\w-]+/, '$& class="c"')); // some models name the root themselves, and the kit and the sizes hang on "c"
-  return { html: dedent(rest), css: `${BASE}\n${css.join("\n\n")}`, js: js.join("\n\n") };
+  return { html: dedent(rest), css: css.join("\n\n"), js: js.join("\n\n"), kit: { css: `${BASE}\n${kit.css}`, js: kit.js } };
 }
 
+const FONTS = new URL("fonts/", location.href).href, FACES: [string, string][] = [["Geist", FONTS + "geist-latin-wght-normal.woff2"], ["Geist Mono", FONTS + "geist-mono-latin-wght-normal.woff2"]];
+const face = (html: string) => FACES.filter(([n]) => n === "Geist" || html.includes('"Geist Mono"')).map(([n, url]) => `@font-face{font-family:"${n}";src:url("${url}") format("woff2");font-weight:100 900;font-display:swap}`).join("\n");
+// The frame counts as another site, and not every server lends its fonts to one, so the frame gets them written into the page.
+const lent = new Map<string, string>();
+export const fonts = Promise.all(FACES.map(([, url]) => fetch(url).then((r) => r.ok ? r.blob() : Promise.reject()).then((b) => { const f = new FileReader(); return new Promise<void>((ok) => { f.onload = () => { lent.set(url, String(f.result)); ok(); }; f.onerror = () => ok(); f.readAsDataURL(b); }); }).catch(() => {})));
+
+/** The page behind a component made from the kit: one of our photos, a colour or a gradient. */
+export const groundOf = (html: string) => { const said = html.match(/ data-ground="([^"]*)"/)?.[1] ?? "", photo = photoUrl(said.replace(/^photo:/, "")); return photo ? `#cccccc url("${photo}") center/cover` : said && backdrop(said) !== "#ffffff" ? backdrop(said) : "#dcdcda"; };
 /** A colour or a gradient, and nothing that could load a file or end the rule. */
 export const backdrop = (s: unknown) => typeof s === "string" && s.length < 1500 && !/[;{}<>\\]|url|image|\/\*/i.test(s) && CSS.supports("background", s) ? s : "#ffffff";
 export const isDark = (bg: string) => { const l = (bg.match(/#[0-9a-f]{6}/gi) ?? ["#ffffff"]).map((hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10; }); return l.reduce((a, b) => a + b) / l.length < 128; };
@@ -39,9 +52,10 @@ body>.c{width:100%;max-width:none;min-height:100vh;min-height:100dvh}`;
 const body = (bg: string) => `:root{color-scheme:${isDark(bg) ? "dark" : "light"}}
 body{margin:0;min-height:100vh;min-height:100dvh;padding:24px;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:${bg}}`;
 
+const bareRoot = (html: string) => split(html).html.match(/<[a-z][^>]*>/i)?.[0] ?? "";
 /** The whole component as one page that opens on its own. `head` is only for the frame. */
 /** What the CSS tab adds for a component that owns the page around it. */
-export const around = (v: Version) => (v.background.includes("gradient") ? `body{background:${v.background}}\n` : "") + (screenOf(v) !== "part" ? FULL + "\n" : "");
+export const around = (v: Version) => v.kit ? `${face(v.html)}\n:root{color-scheme:${/<[a-z][^>]*class="[^"]*\bdark\b/i.test(bareRoot(v.html)) ? "dark" : "light"}}\nbody{background:${v.background}}` : (v.background.includes("gradient") ? `body{background:${v.background}}\n` : "") + (screenOf(v) !== "part" ? FULL + "\n" : "");
 
 export function page(v: Version, head = "") {
   const { name, html, background } = v, p = split(html);
@@ -52,13 +66,13 @@ export function page(v: Version, head = "") {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${name.replace(/[<&]/g, "")}</title>
 ${head}<style>
-${body(background)}
-${p.css}
-${screenOf(v) !== "part" ? FULL + "\n" : ""}</style>
+${v.kit ? "" : body(background) + "\n"}${p.kit.css}
+${v.kit ? around(v) + "\n" : ""}${p.css}
+${!v.kit && screenOf(v) !== "part" ? FULL + "\n" : ""}</style>
 </head>
 <body>
 ${p.html}
-${p.js ? `<script>\n${p.js}\n</script>\n` : ""}</body>
+${p.kit.js ? `<script>\n${p.kit.js}\n</script>\n` : ""}${p.js ? `<script>\n${p.js}\n</script>\n` : ""}</body>
 </html>
 `;
 }
@@ -69,7 +83,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
   const add = (plain: string, fix: string) => { if (problems.length < 10 && !problems.some((p) => p.fix === fix)) problems.push({ plain, fix }); };
   addEventListener("error", (e) => /-extension:/.test(e.filename) || add("a script error", `Script error: ${e.message || "a resource failed to load"}`));
   addEventListener("unhandledrejection", (e) => add("a script error", `Promise rejected: ${e.reason?.message ?? e.reason}`));
-  addEventListener("securitypolicyviolation", (e) => add("something that does not work on its own", e.effectiveDirective === "form-action" ? "A form was sent away from the page. Call preventDefault on submit." : `It tried to load ${e.blockedURI}. Nothing may be loaded from outside.`));
+  addEventListener("securitypolicyviolation", (e) => /^photo/.test(e.blockedURI) || e.effectiveDirective === "font-src" || add("something that does not work on its own", e.effectiveDirective === "form-action" ? "A form was sent away from the page. Call preventDefault on submit." : `It tried to load ${e.blockedURI}. Nothing may be loaded from outside.`));
   document.addEventListener("click", (e) => { if ((e.target as Element).closest?.("a[href]")) e.preventDefault(); }); // a link would open a page inside the frame
   for (const f of ["alert", "confirm", "prompt"] as const) (window as any)[f] = () => add("a browser pop up", `${f}() is not allowed. Show the message inside the component.`);
   Object.defineProperty(SVGElement.prototype, "hidden", { configurable: true, get() { return this.hasAttribute("hidden"); },
@@ -92,16 +106,17 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
   const over = (a: number[], b: number[]) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
   const light = (c: number[]) => [0.2126, 0.7152, 0.0722].reduce((s, w, i) => { const v = c[i] / 255; return s + w * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
 
+  const made = () => document.querySelector(".c.phone,.c.window,.c.part");
   function contrast() {
     const see = document.createElement("style"); see.textContent = "*{pointer-events:auto!important}"; document.head.append(see); // so pills drawn behind text are found
     for (const el of document.body.querySelectorAll<HTMLElement>("*")) {
-      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) || !vis(el) || el.closest("svg,script,style,:disabled,[aria-disabled=true]")) continue;
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) || !vis(el) || el.closest("svg,script,style,.clock,:disabled,[aria-disabled=true]")) continue;
       const r = el.getBoundingClientRect(), stack = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2), at = stack.indexOf(el);
       if (at < 0) continue;
       const under: number[][] = []; let skip = false;
       for (const b of stack.slice(at)) {
         const s = getComputedStyle(b);
-        if (s.backgroundImage !== "none" || /^(IMG|CANVAS|VIDEO)$/i.test(b.tagName)) { skip = true; break; }
+        if ((s.backgroundImage !== "none" && !b.matches(".btn")) || /^(IMG|CANVAS|VIDEO)$/i.test(b.tagName)) { skip = true; break; }
         const c = rgba(s.backgroundColor); under.push(c); if (c[3] > 0.99) break;
       }
       if (skip) continue;
@@ -125,16 +140,18 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
   /** Words cut off by their own box, a box that shows none of its words, and words stuck to their neighbour. */
   function words() {
     const out = new Map<string, [string, string]>();
+    const scrolls = (el: Element) => { const s = getComputedStyle(el); return /auto|scroll/.test(s.overflowX + s.overflowY) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1); }; // what is further down is a scroll away, not lost
     const clips = (el: Element) => { const s = getComputedStyle(el); return { x: /hidden|clip/.test(s.overflowX) && s.textOverflow !== "ellipsis", y: /hidden|clip/.test(s.overflowY) && !s.webkitLineClamp?.match(/\d/) }; };
     for (const el of document.body.querySelectorAll("*")) {
       const c = clips(el); if ((!c.x && !c.y) || !vis(el)) continue;
       const b = el.getBoundingClientRect(), s = getComputedStyle(el); let whole = 0, cut = "", low = "", lost = "", any = "";
       for (const n of nodes(el)) {
-        let up = n.parentElement!; while (up !== el && !clips(up).x && !clips(up).y) up = up.parentElement!;
+        if (made() && n.parentElement!.closest(".work")) continue; // the button is showing its ring or its tick
+        let up = n.parentElement!; while (up !== el && !clips(up).x && !clips(up).y && !scrolls(up)) up = up.parentElement!;
         if (up !== el) { whole++; continue; } // a closer box answers for these
         any ||= n.textContent!.trim();
         let slid = false; for (let e = n.parentElement!; e !== el; e = e.parentElement!) slid ||= getComputedStyle(e).transform !== "none"; // a carousel or a ticker hides words on purpose
-        if (!vis(n.parentElement!)) continue;
+        if (!vis(n.parentElement!) || rgba(getComputedStyle(n.parentElement!).color)[3] < 0.05) continue;
         for (const r of lines(n)) {
           const v = r.height * 0.24, x = [r.left + 1.5, r.right - 1.5], y = [r.top + v, r.bottom - v];
           if ((c.x && (x[1] <= b.left || x[0] >= b.right)) || (c.y && (y[1] <= b.top || y[0] >= b.bottom))) { if (c.y && y[0] >= b.bottom && !slid && s.maxHeight === "none" && s.maskImage === "none") lost ||= n.textContent!.trim().slice(0, 30); continue; }
@@ -159,7 +176,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
     const words = nodes(document.body).filter((n) => vis(n.parentElement!)), paint = (e: Element) => rgba(getComputedStyle(e).backgroundColor)[3] > 0.5;
     for (const n of words) for (const r of lines(n)) for (const at of [0.1, 0.5, 0.9]) {
       const el = n.parentElement!, x = r.left + r.width * at, y = r.top + r.height / 2, stack = document.elementsFromPoint(x, y);
-      const on = stack.slice(0, Math.max(0, stack.indexOf(el))).find((b) => !el.contains(b) && !b.contains(el) && vis(b) && b.getBoundingClientRect().height < 64 && !b.closest("dialog,[role=dialog],[role=menu],[role=listbox],[role=tooltip],[role=status],[role=alert]")
+      const on = stack.slice(0, Math.max(0, stack.indexOf(el))).find((b) => !el.contains(b) && !b.contains(el) && vis(b) && !b.matches("input[type=range]") && b.getBoundingClientRect().height < 64 && !b.closest("dialog,[role=dialog],[role=menu],[role=listbox],[role=tooltip],[role=status],[role=alert]")
         && (paint(b) || [...b.childNodes].some((t) => t.nodeType === 3 && t.textContent!.trim() && lines(t).some((q) => x > q.left && x < q.right && y > q.top && y < q.bottom))));
       if (on) add("something lying on top of text", `${called(on)} covers "${n.data.trim().slice(0, 30)}". Take it out of position absolute and give it its own place in the row, or its own row.`);
     }
@@ -176,6 +193,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
   }
   /** A backdrop drawn in a box around the card stops short of the page. */
   function backdrops() {
+    if (made()) return; // the kit has trays and cards on purpose
     if (parseFloat(getComputedStyle(document.querySelector(".c") ?? document.body).minHeight) >= innerHeight) return; // a whole page paints its own areas
     for (const card of document.querySelectorAll(".card")) for (let up = card.parentElement; up && up !== document.body; up = up.parentElement) {
       const s = getComputedStyle(up), r = up.getBoundingClientRect(), painted = [s, getComputedStyle(up, "::before"), getComputedStyle(up, "::after")].some((x) => x.backgroundImage !== "none") || rgba(s.backgroundColor)[3] > 0;
@@ -202,6 +220,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
         add(innerWidth > 700 ? "a part that is too wide" : "a part that is too wide for a phone", `At ${innerWidth} px wide the page scrolls sideways${wide ? `, because of ${called(wide)}` : ""}.`);
       }
       look("At rest"); await read("At rest");
+      const odd = text(root).match(/.{0,18}(\bNaN\b|\bundefined\b|\[object ).{0,12}/); if (odd) add("a broken value on screen", `It shows "${odd[0].trim()}".`);
       for (const a of document.getAnimations()) {
         const t = (a.effect as KeyframeEffect)?.target as Element | null;
         if (t && a.effect!.getTiming().iterations === Infinity && t.closest("button,[role=button]") && vis(t)) add("a loading spinner running at rest", `${called(t.closest("button,[role=button]")!)} has something spinning before anyone pressed it. Hide it until it loads.`);
@@ -215,6 +234,11 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
         if (el.scrollWidth > el.clientWidth + 2 && el.matches("button") && getComputedStyle(el).textOverflow !== "ellipsis") add("a label that does not fit", `The label of ${called(el)} is wider than its button.`);
       }
       contrast(); backdrops(); layers();
+      if (made()) for (const el of root.querySelectorAll(".round,.row")) {
+        if (!vis(el)) continue; const r = el.getBoundingClientRect(), kids = [...el.children].filter(vis).length;
+        if (el.matches(".round") && Math.abs(r.width - r.height) > 3) add("a round button that is not round", `${called(el)} is ${Math.round(r.width)} by ${Math.round(r.height)} px. A .round keeps the same width and height: take away what stretches it.`);
+        if (el.matches(".row") && kids > 3 && getComputedStyle(el).gridTemplateColumns.split(" ").length < kids) add("a row that breaks into two lines", `The row ${called(el)} has ${kids} children and room for three. Put the last ones together in one <span class="line">.`);
+      }
       for (const b of root.querySelectorAll("button")) {
         const field = /password/i.test(b.getAttribute("aria-label") ?? "") && !text(b) && b.parentElement!.querySelector("input"); if (!field || !vis(b) || !vis(field)) continue;
         const f = field.getBoundingClientRect(), r = b.getBoundingClientRect(), y = r.top + r.height / 2;
@@ -223,7 +247,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
     }
     // Press everything, then fill in and send every form.
     if (innerWidth > 700) { // the second look at a whole page, at the size it is made for
-      for (let el = root.querySelector(".c"); el; ) {
+      for (let el = made() ? null : root.querySelector(".c"); el; ) {
         const s = getComputedStyle(el), r = el.getBoundingClientRect(), kids = [...el.children].filter((k) => !/^(STYLE|SCRIPT)$/.test(k.tagName) && vis(k));
         if ((parseFloat(s.borderLeftWidth) > 0 || rgba(s.backgroundColor)[3] > 0 || s.boxShadow !== "none") && r.width > 560 && (r.width < innerWidth * 0.95 || r.height < innerHeight * 0.9)) { add("a page squeezed into a box", `They asked for a page, but ${called(el).split(" ")[0]} holds all of it in a box of ${Math.round(r.width)} by ${Math.round(r.height)} px in a window of ${innerWidth} by ${innerHeight}. Remove the box: no max-width, border, radius or shadow around the whole. Its areas fill the window, 100% wide and 100dvh tall.`); break; }
         el = kids.length === 1 ? kids[0] : null;
@@ -253,11 +277,11 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
       for (const i of form.querySelectorAll<HTMLInputElement>("input,textarea,select")) {
         if (/^(checkbox|radio)$/.test(i.type)) { if (!i.checked) i.click(); continue; }
         if (/^(hidden|file|submit|button|range|color)$/.test(i.type)) continue;
-        i.value = i.matches("select") ? [...(i as unknown as HTMLSelectElement).options].findLast((o) => o.value)?.value ?? "" : { email: "ana@northwind.co", password: "Harbour-42-lane", tel: "+420 601 234 567", number: "12", date: "2027-03-14", url: "https://northwind.co" }[i.type] ?? "Northwind";
+        i.value = i.matches("select") ? [...(i as unknown as HTMLSelectElement).options].findLast((o) => o.value)?.value ?? "" : { email: "ana@northwind.co", password: "Harbour-42-lane", tel: "+420 601 234 567", number: "12", date: "2027-03-14", url: "https://northwind.co" }[i.type] ?? (i.labels?.[0]?.textContent + i.placeholder).match(/\b[A-Z]{4,}\b/)?.[0] ?? "Northwind"; // "Type DELETE to confirm"
         i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true }));
       }
       const before = state(); form.requestSubmit(); await wait(200); pressed++;
-      if (state() === before && form.checkValidity()) add("a form that does nothing", "Sending the filled in form changes nothing. Show loading, then the done state.");
+      if (state() === before && form.checkValidity() && !document.querySelector(".work,[aria-busy=true]")) add("a form that does nothing", "Sending the filled in form changes nothing. Show loading, then the done state.");
       if (!document.hidden) { look("After sending the form"); await read("After sending the form"); }
     }
     parent.postMessage({ juno: token, problems, pressed, ...box }, "*");
@@ -265,14 +289,14 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown)
   addEventListener("load", () => run().catch((e) => { add("a script error", `The check stopped: ${e.message}`); parent.postMessage({ juno: token, problems, pressed: 0, width: 0, height: 0 }, "*"); }));
 }
 
-const CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'">
+const CSP = () => `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: ${new URL("photos/", location.href.split("#")[0]).href}; font-src data:; form-action 'none'">
 <style>html{scrollbar-width:none}</style>
 `;
-export const live = (v: Version, token = "", press = false) => page(v, `${CSP}<script>(${watch})(${JSON.stringify(token)},${press},${measure})</script>\n`);
+export const live = (v: Version, token = "", press = false) => [...lent].reduce((all, [url, data]) => all.replaceAll(url, data), page(v, `${CSP()}<script>(${watch})(${JSON.stringify(token)},${press},${measure})</script>\n`));
 
 /** Runs the component at phone size, presses everything and says what is wrong. A page is also seen at the size it is made for. */
 export async function check(v: Version, signal: AbortSignal): Promise<Report> {
-  const screen = screenOf(v), [phone, wide] = await Promise.all([run(v, signal, SIZES.phone), (screen === "web" || screen === "tablet") && run(v, signal, SIZES[screen])]);
+  const screen = screenOf(v), [phone, wide] = await Promise.all([run(v, signal, SIZES.phone), v.kit && screen === "phone" ? run(v, signal, [760, 900]) : (screen === "web" || screen === "tablet") && run(v, signal, SIZES[screen])]); // the phone also as people see it here, standing on its ground
   if (wide) phone.problems.push(...wide.problems.filter((l) => !phone.problems.some((p) => p.plain === l.plain)));
   return phone;
 }

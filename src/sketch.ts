@@ -22,9 +22,11 @@ export const kindOf = (ask: string) => KINDS.find(([re]) => re.test(ask))?.[1] ?
 /** Where a component lives. A part has no screen of its own. */
 export type Screen = "part" | "web" | "tablet" | "phone";
 export const SIZES: Record<Exclude<Screen, "part">, [number, number]> = { web: [1280, 800], tablet: [820, 1180], phone: [390, 844] };
+/** The kit shows these in the phone they live in. */
+const HELD = new Set(["login", "chat", "media", "calendar", "form", "upload"]);
 /** The likely screen, from the words of the request, until the AI has said it. */
 export const screenFor = (ask: string): Screen => /\b(i?phone|mobile|ios|android)\b(?! ?(number|field|input|no\b))/i.test(ask) ? "phone" : /\b(ipad|tablet)\b/i.test(ask) ? "tablet"
-  : /\b(web)?(page|screen|site)s?\b|\bweb\b|\bdesktop|\bwindow\b|\bmac app/i.test(ask) || kindOf(ask) in PAGES ? "web" : /\bapp\b/i.test(ask) ? "phone" : "part";
+  : /\b(web)?(page|screen|site)s?\b|\bweb\b|\bdesktop|\bwindow\b|\bmac app/i.test(ask) || kindOf(ask) in PAGES ? "web" : /\bapp\b/i.test(ask) || (HELD.has(kindOf(ask)) && !/\b(button|toggle|switch|slider|dial|knob|tabs?|tooltip|badge|input|field|menu|picker|tv|television|robot)\b/i.test(ask)) ? "phone" : "part";
 /** How much room its shapes take without a background that fills the window, and the page when that is longer than its window. */
 export const extent = (all: Bone[], long = 0, b = all.filter((x) => x.x > 0 || x.y > 0)): [number, number] | undefined => b.length ? [Math.round(Math.max(...b.map((x) => x.x + x.w)) - Math.min(...b.map((x) => x.x))), Math.round(Math.max(long, Math.max(...b.map((x) => x.y + x.h)) - Math.min(...b.map((x) => x.y))))] : undefined;
 export const wantsDark = (ask: string) => /\bdark\b/i.test(ask) && !/\blight\b/i.test(ask);
@@ -40,8 +42,8 @@ const PAGES: Record<string, (w: number, h: number) => number[][]> = {
 export function guess(ask: string, width: number, height: number): Bone[] {
   const whole = kindOf(ask) in PAGES && screenFor(ask) === "web" && width > 760 ? PAGES[kindOf(ask)](width, height) : undefined;
   if (whole) return whole.map(([x, y, w, h, r = 6]) => ({ x, y, w, h, r }));
-  const kind = kindOf(ask), full = Math.min(kind === "table" ? 600 : 360, width - 48), pad = 20, inner = full - 2 * pad, out: Bone[] = [];
-  let y = pad;
+  const kind = kindOf(ask), held = screenFor(ask) === "phone", full = Math.min(held ? 392 : kind === "table" ? 600 : 440, held ? width : width - 48), pad = 20, inner = full - 2 * pad, out: Bone[] = [];
+  let y = held ? 270 : pad;
   const put = (x: number, w: number, h: number, r = 5, dy = 0) => out.push({ x: pad + x * inner, y: y + dy, w: w * inner, h, r });
   const down = (h: number, gap = 16) => { y += h + gap; };
   const title = (w = 0.42) => { put(0, w, 16, 6, 4); down(24); };
@@ -63,6 +65,10 @@ export function guess(ask: string, width: number, height: number): Bone[] {
     list() { title(0.36); [0.4, 0.32, 0.46, 0.36].forEach(row); },
     card() { title(); put(0, 0.92, 10); down(10, 12); put(0, 0.7, 10); down(10, 22); button(); },
   } as Record<string, () => void>)[{ split: "login", landing: "card", board: "chart" }[kind] ?? kind]();
+  if (held) { // a phone: a photo on top, the parts under it
+    const h = Math.min(812, height), x0 = (width - full) / 2, y0 = (height - h) / 2, r = height > h ? 50 : 0;
+    return [{ x: x0, y: y0, w: full, h, r, card: wantsDark(ask) ? "#161616" : "#ffffff", line: true }, { x: x0, y: y0, w: full, h: 236, r }, ...out.filter((b) => b.y + b.h < h - 20).map((b) => ({ ...b, x: b.x + x0, y: b.y + y0 }))];
+  }
   const tall = y - 16 + pad, x0 = (width - full) / 2, y0 = Math.max(24, (height - tall) / 2);
   return [{ x: x0, y: y0, w: full, h: tall, r: 14, card: wantsDark(ask) ? "#191919" : "#ffffff", line: true }, ...out.map((b) => ({ ...b, x: b.x + x0, y: b.y + y0 }))];
 }
@@ -82,7 +88,7 @@ export function measure(doc: Document): Bone[] {
       const e = n as HTMLElement; if (/^(script|style|template|option)$/i.test(e.tagName) || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const s = win.getComputedStyle(e), r = e.getBoundingClientRect(), round = /%/.test(s.borderTopLeftRadius) ? 999 : parseFloat(s.borderTopLeftRadius) || 0;
       const line = parseFloat(s.borderTopWidth) > 0 && parseFloat(s.borderLeftWidth) > 0 && !clear(s.borderTopColor), painted = !clear(s.backgroundColor) || s.backgroundImage !== "none";
-      if (/^(svg|canvas|img|video)$/i.test(e.tagName)) { add(r, Math.abs(r.width - r.height) < 4 ? 999 : 10); continue; }
+      if (/^(svg|canvas|img|video)$/i.test(e.tagName)) { add(r, round || (e.tagName === "svg" && Math.abs(r.width - r.height) < 4 ? 999 : 0)); continue; }
       if (s.backgroundImage !== "none" && r.width * r.height > 40000 && !e.querySelector("input,button")) { add(r, round); continue; }
       if (e.getAttribute("role") === "img") { add(new DOMRect(r.left, r.top + r.height * 0.14, r.width, r.height * 0.72), 9); continue; }
       if (e.matches("input,select,textarea,progress,[role=switch]") || (painted && (e.matches("button,a,[role=button]") || !e.childNodes.length))) { add(r, round); continue; }

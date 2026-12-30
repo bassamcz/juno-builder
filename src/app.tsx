@@ -9,7 +9,7 @@ import { ArrowUp, Brain, Check, ChevronDown, Copy, History, LayoutGrid, LogOut, 
 import "@tensorpass/aiconnect-react/styles.css";
 import "./app.css";
 import { IDEAS, PROMISES, REMIX_IDEAS, VERBS, type Idea } from "./rules";
-import { around, page, screenOf, split, type Version } from "./frame";
+import { fonts, around, page, screenOf, split, type Version } from "./frame";
 import { Fit, Stage, windowOf, type Size } from "./stage";
 import { extent, measure, screenFor, type Screen } from "./sketch";
 import * as store from "./store";
@@ -173,7 +173,7 @@ function Code({ files }: { files: File[] }) {
 }
 
 const forAi = (name: string, files: File[], extra = "") => `Add this component, "${name}", to my project. Keep its look, its states and its motion exactly, and rewrite it in my project's framework and styling conventions.${extra}\n\n${files.map((f) => `${f.name}\n\n${f.text}`).join("\n\n")}`;
-const filesOf = (v: Version): File[] => { const p = split(v.html); return [{ name: "HTML", text: p.html }, { name: "CSS", text: p.css + (around(v) && "\n\n" + around(v)) }, ...(p.js ? [{ name: "JS", text: p.js }] : [])]; };
+const filesOf = (v: Version): File[] => { const p = split(v.html), page = around(v); return [{ name: "HTML", text: p.html }, { name: "CSS", text: v.kit ? `${page}\n\n${p.css}` : `${p.kit.css}\n\n${p.css}${page && "\n\n" + page}` }, ...(p.js || (!v.kit && p.kit.js) ? [{ name: "JS", text: v.kit ? p.js : `${p.kit.js}\n\n${p.js}`.trim() }] : []), ...(v.kit ? [{ name: "Kit CSS", text: p.kit.css }, { name: "Kit JS", text: p.kit.js }] : [])]; };
 
 /** As many of the AI's ideas as fit on one line: a letter is about 6.3 px, the rest of a button 32. */
 const fitting = (next: string[] = []): Idea[] => { let room = 345; return next.slice(0, 3).filter((x) => (room -= x.length * 6.3 + 32) >= 0).map((x) => [x, x]); };
@@ -206,7 +206,7 @@ function Workspace({ chat, piece, send }: { chat?: Chat; piece?: Piece; send: (t
   const from = piece ?? store.pieces.find((p) => p.id === chat?.remix);
   const drawing = busy && turn!.version === undefined, step = turn?.steps.at(-1);
   const seen = (drawing && store.draft(chat!.id)) || version, natural = seen ? screenOf(seen) : chat && !from ? screenFor(turn?.ask ?? "") : "part";
-  const [pick, setPick] = useState<Screen | null>(null), [own, setOwn] = useState<Size>(), screen = pick ?? natural, size = windowOf(screen, own);
+  const [pick, setPick] = useState<Screen | null>(null), [own, setOwn] = useState<Size>(), screen = pick ?? natural, size = windowOf(screen, own, seen?.kit && natural === "phone");
   useEffect(() => setPick(null), [natural]);
   return <div className="work" data-view={view}>
     <section className="card side" aria-label="Chat">
@@ -296,4 +296,4 @@ function Root() {
   useSyncExternalStore(store.subscribe, store.snapshot);
   return <AiConnectProvider client={store.client}><App /></AiConnectProvider>;
 }
-createRoot(document.getElementById("app")!).render(<Root />);
+fonts.then(() => createRoot(document.getElementById("app")!).render(<Root />)); // the same file the page itself is set in, so nothing waits longer
