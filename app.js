@@ -1586,7 +1586,7 @@ addEventListener("load", () => document.querySelectorAll(".c:not(.phone) .cover"
 .c :is(.row,.rows,.line) .pic.book>:is(b,small){display:none}.pic.book>:is(b,small),.c .edge.book>:is(b,small){display:block;position:absolute;z-index:1;left:12px;right:5px;text-align:left;white-space:normal;overflow-wrap:break-word}.pic.book>b{top:12px;font:400 17.5px/1.04 "Instrument Serif","New York",Georgia,serif;letter-spacing:-.01em}.pic.book>small{bottom:10px;font-size:10px;line-height:1.2;color:inherit!important}
 .c:has(>.edge.book),.c>.edge.book{--s:148px!important}.c .edge.book{--h:var(--s)}.c:has(>.edge.book)>.note{margin-left:calc(50% + var(--s)*.345 - 24px)!important}.c .edge+.note{width:130px;padding-left:40px!important}
 .c.phone:not(:has(>.view:not([hidden])))>.cover{flex:1 1 auto}
-.cover:not(:has(>.map)){--dim:rgba(255,255,255,.86)}.cover :is(.card,.tray,.input,.btn,.chip,.round){--dim:#6b6b68}
+.cover:not(:has(>.map)){--dim:rgba(255,255,255,.86)}.cover :is(.card,.tray,.input,.btn,.chip,.round){--dim:#6b6b68}.cover :is(.input,.with-icon .round){color:var(--ink)}
 .c .cover.full{height:auto!important;max-height:none!important;display:grid;align-content:end;gap:12px;padding:96px var(--m) 24px}.c .cover.full>.words{position:relative;inset:auto!important}.c .cover.full::after{background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.66))!important}
 :where(.c.phone:not(:has(>.view:not([hidden])))>.edge:not([hidden]))~.foot{padding-top:calc(var(--s)/2 + 46px)!important}
 :where(.c.phone>.edge:not([hidden]))~.view:not(.over){padding-top:calc(var(--s)/2 + 16px)!important}
