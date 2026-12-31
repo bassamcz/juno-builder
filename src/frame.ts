@@ -259,6 +259,10 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown,
         if (el.matches(".round") && Math.abs(r.width - r.height) > 3) add("a round button that is not round", `${called(el)} is ${Math.round(r.width)} by ${Math.round(r.height)} px. A .round keeps the same width and height: take away what stretches it.`);
         if (el.matches(".row") && kids > 3 && getComputedStyle(el).gridTemplateColumns.split(" ").length < kids) add("a row that breaks into two lines", `The row ${called(el)} has ${kids} children and room for three. Put the last ones together in one <span class="line">.`);
       }
+      if (made()) for (const el of root.querySelectorAll("*")) { // a box drawn with a dashed line gets no padding from the kit
+        const s = getComputedStyle(el), r = el.getBoundingClientRect(), in_ = [...el.children].filter(vis).map((c) => c.getBoundingClientRect()); if (!/dashed|dotted/.test(s.borderTopStyle) || !in_.length || r.height < 90) continue;
+        const tight = Math.round(Math.min(Math.min(...in_.map((c) => c.top)) - r.top, r.bottom - Math.max(...in_.map((c) => c.bottom)))); if (tight < 14) add("words tight against the edge", `Inside ${called(el)} only ${tight} px are left between its line and what is in it. Give it a padding of 24px.`);
+      }
       for (const b of root.querySelectorAll("button")) {
         const field = /password/i.test(b.getAttribute("aria-label") ?? "") && !text(b) && b.parentElement!.querySelector("input"); if (!field || !vis(b) || !vis(field)) continue;
         const f = field.getBoundingClientRect(), r = b.getBoundingClientRect(), y = r.top + r.height / 2;
