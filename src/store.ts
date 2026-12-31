@@ -27,6 +27,7 @@ for (const k of Object.keys(localStorage)) if (k.startsWith(KEY)) try {
   const c: Chat = JSON.parse(localStorage[k]);
   for (const t of c.turns) if (t.state === "run") { t.state = "stopped"; t.steps = t.steps.filter((s) => s.state !== "run"); t.problem = "The page closed before this was finished."; remember(c, t); }
   for (const v of c.versions) if (!v.kit && /<style data-kit>(?![\s\S]*\n\.c\{)/.test(v.html)) v.html = v.html.replace("<style data-kit>", () => `<style data-kit>\n${EARLY}`);
+  for (const v of c.versions) if (v.kit) v.html = withKit(bare(v.html)); // what the kit has learned since also mends what was built before
   chats.set(c.id, c);
 } catch { /* a chat this version cannot read stays where it is */ }
 
