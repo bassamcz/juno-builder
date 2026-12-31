@@ -79,7 +79,7 @@ export function measure(doc: Document): Bone[] {
   const add = (r: DOMRect, round: number, more = {}) => { if (out.length < 90 && r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < win.innerHeight) out.push({ x: r.left, y: r.top, w: r.width, h: r.height, r: Math.min(round, r.width / 2, r.height / 2), ...more }); };
   const clear = (c: string) => c === "transparent" || /[,/]\s*0(\.0+)?\)$/.test(c);
   /** A photo is often square itself and gets its corners from the box around it. */
-  const clipped = (e: Element, r: DOMRect): number => { const p = e.parentElement, b = p?.getBoundingClientRect(); if (!p || !b || Math.abs(b.left - r.left) + Math.abs(b.top - r.top) + Math.abs(b.right - r.right) > 4) return 0; const s = win.getComputedStyle(p); return (s.overflow !== "visible" && parseFloat(s.borderTopLeftRadius)) || clipped(p, r); };
+  const clipped = (e: Element, r: DOMRect): number => { const p = e.parentElement, b = p?.getBoundingClientRect(); if (!p || !b || Math.abs(b.left - r.left) + Math.abs(b.top - r.top) + Math.abs(b.right - r.right) + Math.abs(b.bottom - r.bottom) > 4) return 0; const s = win.getComputedStyle(p); return (s.overflow !== "visible" && parseFloat(s.borderTopLeftRadius)) || clipped(p, r); };
   const walk = (el: Element) => {
     for (const n of el.childNodes) {
       if (n.nodeType === 3 && n.textContent!.trim()) {
