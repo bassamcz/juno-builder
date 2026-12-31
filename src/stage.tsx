@@ -118,6 +118,12 @@ export function Stage({ version, busy, caption, ask, place, like, size, screen, 
     at.bones.aim(doc ? measure(doc) : guess(ask, box.current!.clientWidth, box.current!.clientHeight, place), !doc && wantsDark(ask));
   };
   useEffect(() => { const t = setTimeout(shape, 60); return () => clearTimeout(t); }, [size[0], size[1]]);
+  const drawn = useRef(shape); drawn.current = shape;
+  useEffect(() => { // on a phone the stage is hidden behind the chat and has no size until somebody opens it
+    const el = box.current!; let was = el.clientWidth;
+    const seen = new ResizeObserver(() => { if (el.clientWidth && !was) drawn.current(); was = el.clientWidth; });
+    seen.observe(el); return () => seen.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!busy || (at.bones && !at.bones.leaving())) return;

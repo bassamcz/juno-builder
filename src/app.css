@@ -7,7 +7,8 @@
 body{margin:0;background:var(--page);color:var(--ink);font:14px/1.6 var(--font);-webkit-font-smoothing:antialiased}
 h1,h2,p,dl,dd,ol{margin:0;padding:0}
 #app button,.over button,.line,.logo{font:500 13px/1 var(--font);color:var(--dim);background:transparent;border:0;border-radius:10px;cursor:pointer;text-decoration:none;transition:background .15s,color .15s,transform .1s}
-#app button:is(:hover,:focus-visible),.over button:is(:hover,:focus-visible),.line:is(:hover,:focus-visible),.logo:is(:hover,:focus-visible){background:var(--hover);color:var(--ink);outline:0}
+#app button:focus-visible,.over button:focus-visible,.line:focus-visible,.logo:focus-visible{background:var(--hover);color:var(--ink);outline:0}
+@media(hover:hover){#app button:hover,.over button:hover,.line:hover,.logo:hover{background:var(--hover);color:var(--ink);outline:0}} /* a finger leaves no hover behind */
 #app button:active{transform:scale(.97)}
 #app button:disabled{cursor:default;transform:none}
 svg.lucide{width:16px;height:16px;flex:none;stroke-width:1.75}
@@ -26,7 +27,7 @@ nav i,.tools i{flex:1}
 nav.in{max-width:1288px;margin:0 auto;padding:0 24px}#app nav.in :is(.logo,.line){color:#fff}#app nav.in :is(.logo,.line):is(:hover,:focus-visible){color:#fff;background:#ffffff29}
 .home{max-width:1288px;margin:0 auto;padding:0 24px 96px}
 /* --h is the height of the picture, the television starts at 40% of it from the bottom: the box stands clear above it at every size */
-.home{--s:max(100dvh,640px);--h:max(42.87vw,min(var(--s),112vw))}
+.home{--s:max(100svh,640px);--h:max(42.87vw,min(var(--s),112vw))}
 .hero{display:flex;flex-direction:column;justify-content:flex-end;max-width:760px;min-height:calc(var(--s) - 56px);margin:0 auto 40px;padding-bottom:calc(var(--h)*.435 + 20px);text-align:center;color:#fff}
 .home h1{margin-bottom:28px;font-size:40px;line-height:1.15;letter-spacing:-.035em;font-weight:600;text-wrap:balance}.home h1 span{display:block}
 .sky{position:absolute;z-index:-1;inset:0 0 auto;height:var(--s);pointer-events:none;background:#295b85}.sky::before{content:"";position:absolute;inset:auto 0 0;height:var(--h);max-height:100%;background:url(tv-lens.webp) 50% 100%/auto var(--h);animation:in 1s}.sky::after{content:"";position:absolute;inset:0;background:linear-gradient(#0a2f5c66,#0a2f5c62 calc(100% - var(--h)*.68),#0a2f5c00 calc(100% - var(--h)*.42))}
@@ -152,7 +153,7 @@ pre{flex:1;min-height:0;margin:0;padding:16px;overflow:auto;font:12px/1.65 var(-
 .list{max-height:min(420px,60vh);overflow-y:auto}
 .find{display:flex;align-items:center;gap:10px;padding:0 10px;height:40px;border-bottom:1px solid var(--line);margin:-5px -5px 5px;padding:0 15px;color:var(--dim)}
 .find input{flex:1;min-width:0;border:0;outline:0;background:none;font:14px var(--font);color:var(--ink)}
-.find~.list{max-height:min(300px,45vh)}.none{padding:10px;color:var(--dim)}.none:empty{display:none}
+.find~.list{max-height:min(300px,45vh,var(--available-height,100vh) - 120px)}.none{padding:10px;color:var(--dim)}.none:empty{display:none}
 .over .row.foot{margin-top:5px;padding:8px 10px}
 @keyframes in{from{opacity:0}}
 @keyframes up{from{opacity:0;translate:0 5px}}
@@ -169,4 +170,26 @@ pre{flex:1;min-height:0;margin:0;padding:16px;overflow:auto;font:12px/1.65 var(-
 @media(max-width:560px){.home{padding:0 10px 64px}.home h1{font-size:29px}nav,nav.in{padding:0 6px}.rules{grid-template-columns:1fr}.wide{display:none}.work{margin:0 6px;height:calc(100dvh - 62px)}
 .bar{flex-wrap:wrap;gap:6px}.bar h2,.screens,.work .result .screens{display:none}.take{margin-left:auto}.take .line:not(.main){width:40px;padding:0;overflow:hidden}.take .line:not(.main) span{display:none}
 #app button.pill,#app .round,#app .ideas button{height:40px}#app .round{width:40px}.ask textarea{font-size:16px}.pill[aria-pressed] span{display:none}.refs span{padding:10px 6px 6px}.switch button{padding:0 11px}}
+/* on a phone the work view is the whole screen: name and tabs on top, what it is about in the middle, what a thumb needs at the bottom */
+.where,.asks{display:none!important}
+@media(max-width:560px){
+#app .line,.over .row,#app button.pill,#app .round,#app .ideas button,#app .switch button,#app .files [role=tab],#app .head,.find{height:auto;min-height:44px}
+#app .round,#app .pill[aria-pressed],nav .line{min-width:44px}.logo{padding:14px 12px}
+.find input{font-size:16px}
+.ideas{overflow-x:auto}.ideas button{flex:none}
+.log article{padding-bottom:20px}
+nav:not(.in){height:52px;padding:0 4px}nav:not(.in)>i{display:none}nav:not(.in) .line{padding:0;color:var(--ink)}nav:not(.in) .line>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body:has(.home){background:linear-gradient(var(--page),var(--page)) #1f4a78} /* only the colour shows, behind the clock of the phone */
+.where{display:block!important;flex:1;min-width:0;font-size:14px;line-height:1.4;font-weight:400;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.work{margin:0;padding:0;gap:0;border:0;border-radius:0;background:none;height:calc(var(--vh,100dvh) - 52px)}
+.work>.card{border:0;border-radius:0;background:none}.work .side>.bar{display:none}
+.result>.bar{display:contents}.work .result .switch{margin:0 10px 8px;padding:3px;background:#f1f1f1}.work .result .switch button{flex:1;padding:0;min-height:40px}#app .work .result .switch button[aria-pressed=true]{background:var(--card)}
+.work .result .body{order:1;border-top:1px solid var(--line)}
+.take{order:2;gap:8px;margin:0;padding:8px 10px;border-top:1px solid var(--line)}#app .take .line{flex:1;width:auto;min-height:48px;padding:0 14px;border-radius:14px;background:var(--on);color:var(--ink)}#app .take .line span,.take .line:not(.main) span{display:inline}
+#app .take .line.main{background:var(--ink)!important;color:#fff!important}
+.work[data-view=see] .take .line:not(.main,.asks){display:none}#app .work[data-view=see] .take .asks{display:flex!important;justify-content:flex-start;background:var(--card);border:1px solid #e0e0e0;color:#757575;font-size:15px;font-weight:400}.work[data-view=see] .take .main{flex:none!important}
+.side .foot{padding:6px 10px 10px}.side .ideas[data-off=true]{display:none}.side .pill[aria-pressed] span{display:inline}
+.files .line{width:44px;padding:0;flex:none}.files .line span{display:none}}
+@media(max-width:385px){.big .pill:first-child .lucide-sparkles{display:none}.big .switch button{padding:0 9px}}
+@media(max-width:1020px) and (max-height:480px){.work .side>.bar,.work .side .ideas{display:none}.work{margin-bottom:0;height:calc(var(--vh,100dvh) - 58px)}} /* a phone on its side: the box and the last words come first */
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.verb{color:var(--ink);background:none}}

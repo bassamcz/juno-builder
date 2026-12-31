@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { Popover } from "@base-ui/react/popover";
@@ -140,6 +141,7 @@ const Rich = ({ text }: { text: string }) => <>{text.split(/\n{2,}/).map((p, i) 
 function Talk({ chat, shown, show, careful }: { chat: Chat; shown: number; show: (i: number) => void; careful: () => boolean }) {
   const log = useRef<HTMLDivElement>(null), stick = useRef(true), last = chat.turns.at(-1);
   useLayoutEffect(() => { if (stick.current) log.current!.scrollTop = 1e9; });
+  useEffect(() => { const l = log.current!, size = new ResizeObserver(() => { if (stick.current) l.scrollTop = 1e9; }); size.observe(l); return () => size.disconnect(); }, []);
   return <div className="log" ref={log} onScroll={(e) => { const l = e.currentTarget; stick.current = l.scrollHeight - l.scrollTop - l.clientHeight < 60; }}>
     {chat.turns.map((t) => <article key={t.at}>
       <p className="mine">{t.ask}</p>
@@ -217,6 +219,12 @@ function Workspace({ chat, piece, send }: { chat?: Chat; piece?: Piece; send: (t
   const seen = (drawing && store.draft(chat!.id)) || version, natural = seen ? screenOf(seen) : chat && !from ? opensOn(turn?.ask ?? "", chat.place) : "part";
   const [pick, setPick] = useState<Screen | null>(null), [own, setOwn] = useState<Size>(), screen = pick ?? natural, size = windowOf(screen, own);
   useEffect(() => setPick(null), [natural]);
+  useEffect(() => { // an iPhone lays its keyboard over the page: the work view ends above it, so the tabs and the last words stay in sight
+    const v = visualViewport, root = document.documentElement.style; if (!v) return;
+    const fit = () => { const typing = document.activeElement?.matches(".side textarea") && v.scale < 1.05 && v.height < document.documentElement.clientHeight - 120; if (typing) { root.setProperty("--vh", `${v.height}px`); scrollTo(0, 0); } else root.removeProperty("--vh"); };
+    v.addEventListener("resize", fit); v.addEventListener("scroll", fit);
+    return () => { v.removeEventListener("resize", fit); v.removeEventListener("scroll", fit); root.removeProperty("--vh"); };
+  }, []);
   return <div className="work" data-view={view}>
     <section className="card side" aria-label="Chat">
       <div className="bar"><h1>{from ? "Remix" : chat!.title}</h1>{from && <span>{from.title}</span>}</div>
@@ -228,6 +236,7 @@ function Workspace({ chat, piece, send }: { chat?: Chat; piece?: Piece; send: (t
     <section className="card result" aria-label="Component">
       <div className="bar"><Switch view={view} set={setView} off={!files.length} />{view !== "code" && <Screens at={screen} natural={natural} place={chat?.place} set={setPick} size={screen === "part" && own ? own : size} />}<h2><span data-twice={name === (from ?? chat)?.title}>{name}</span>{count > 1 && !piece && <small>Version {shown + 1} of {count}</small>}</h2>
         {files.length > 0 && <div className="take">
+          <button className="line asks" onClick={() => { flushSync(() => setView("chat")); document.querySelector<HTMLElement>(".side textarea")!.focus(); }}>{piece ? "What should change?" : "Ask for a change"}</button>
           <CopyButton label="Copy for your AI" tip="The code with a note that tells your coding AI to add it to your project" text={forAi(name, files, piece?.shadcn.length ? ` It uses these shadcn/ui components: ${piece.shadcn.join(", ")}.` : "")} />
           <CopyButton main label="Copy code" tip={piece ? "All its files" : "HTML, CSS and JS in one file that runs on its own"} text={piece ? store.codeOf(piece) : page(version!)} /></div>}
       </div>
@@ -296,7 +305,7 @@ function App() {
   useLayoutEffect(() => { scrollTo(0, 0); document.title = home ? "Juno: build a component with your own AI" : `${chat?.title ?? piece?.title} | Juno`; }, [hash, chat?.title, piece]);
 
   return <Tooltip.Provider delay={350}>
-    <nav className={home ? "in" : ""}><a href="#" className="logo">Juno</a><i />{home && <a className="line" href="https://tensorpass.app" target="_blank" rel="noopener">Powered by TensorPass</a>}{!home && <a className="line" href="#featured" onClick={(e) => { e.preventDefault(); go(""); requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("featured")?.scrollIntoView())); }}><LayoutGrid /><span className="wide">Library</span></a>}
+    <nav className={home ? "in" : ""}><a href="#" className="logo">Juno</a>{!home && <b className="where">{chat?.title ?? piece?.title}</b>}<i />{home && <a className="line" href="https://tensorpass.app" target="_blank" rel="noopener">Powered by TensorPass</a>}{!home && <a className="line" href="#featured" aria-label="Library" onClick={(e) => { e.preventDefault(); go(""); requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("featured")?.scrollIntoView())); }}><LayoutGrid /><span className="wide">Library</span></a>}
       <Chats now={hash} />{!home && <Tip text={chat ? "This one stays under Chats" : "Start from an empty box"}><button className="line" onClick={() => go("")}><SquarePen /><span>New chat</span></button></Tip>}</nav>
     {home ? <Home send={send} /> : <Workspace key={chat ? chat.id : hash} chat={chat} piece={piece} send={send} />}
   </Tooltip.Provider>;
