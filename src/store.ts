@@ -185,12 +185,19 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
     t.state = signal.aborted ? "stopped" : enough.signal.aborted ? "done" : "failed"; t.answer = t.state === "done" ? said || `${c.versions[t.version!].name} is ready.` : "";
     if (t.state === "failed") {
       const s = answeringState(client.state);
-      t.problem = e instanceof WalletRequestError || navigator.onLine === false ? failureText(e, { account: s?.providerName ?? "Your AI", host: client.walletHost, messages: builtInFailureMessages.en }) : `Your AI stopped answering. ${(e as Error).message}`;
+      t.problem = e instanceof WalletRequestError && e.code === "answer_interrupted" ? whyStopped(e, s?.providerName ?? "Your AI") : e instanceof WalletRequestError || navigator.onLine === false ? failureText(e, { account: s?.providerName ?? "Your AI", host: client.walletHost, messages: builtInFailureMessages.en }) : `Your AI stopped answering. ${(e as Error).message}`;
     }
     remember(c, t);
   }
   t.took = Math.round((Date.now() - t.at) / 1000); c.at = Date.now();
   runs.delete(c.id); drafts.delete(c.id); changed();
+}
+
+/** The library says only that an answer stopped. Why it stopped decides what helps. */
+function whyStopped(e: WalletRequestError, who: string) {
+  if (/token limit|finish reason length/.test(e.message)) return `${who} stopped because the answer got too long for it. Ask for something smaller, or use another AI.`;
+  if (/finish signal|no byte|load failed|failed to fetch|network|abort/i.test(e.message)) return `The connection to ${who} closed before the answer was finished. Keep this page open until it is done, then try again.`;
+  return `${who} stopped before the answer was finished. It said: ${e.message.replace(/^[^:]{1,20}: /, "").slice(0, 160)}`;
 }
 
 /** Asks the last question again after it failed or was stopped. */

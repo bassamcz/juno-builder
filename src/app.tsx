@@ -80,20 +80,24 @@ let models: Promise<Model[]> | undefined;
 const loadModels = () => models ??= fetch("https://openrouter.ai/api/v1/models").then((r) => r.json()).then((j) => [{ value: "openrouter/auto", label: "Best for the request" },
   ...j.data.filter((m: any) => m.supported_parameters?.includes("tools") && !/batch/i.test(m.id + m.name) && m.id !== "openrouter/auto").map((m: any) => ({ value: m.id, label: m.name }))]).catch((e) => { models = undefined; throw e; });
 
+/** TensorPass gives its level as the model ("quick"), which says nothing to a visitor: signed in, it goes by its own name. */
+const whoAnswers = (s: { account?: string; status?: string; model?: string; providerName?: string }) => (s.account === "tensorpass" && s.status === "connected" ? "" : nice(s.model)) || s.providerName || "";
+
 function ModelButton() {
   const { state, client, openPicker } = useAiConnect(), on = answeringState(state), [open, setOpen] = useState(false);
   // After a refresh the page looks for the visitor's AI for a moment. It says who that was, and never asks a signed in visitor to sign in.
-  const looking = state.status === "checking", name = state.status === "connected" ? nice(state.model) || state.providerName : "";
+  const looking = state.status === "checking", name = state.status === "connected" ? whoAnswers(state) : "";
   useEffect(() => { if (name) localStorage["juno-ai"] = name; else if (!/^(checking|connecting|signingIn)$/.test(state.status)) localStorage.removeItem("juno-ai"); }, [name, state.status]);
   if (!on) return <button type="button" className="pill" onClick={async () => { if (!looking || !answeringState(await client.settledState())) openPicker(); }}><Sparkles /><span>{looking ? localStorage["juno-ai"] || "Choose your AI" : state.status === "connecting" || state.status === "signingIn" ? "Connecting" : "Choose your AI"}</span></button>;
   if (on.account === "openrouter") return <OpenRouter open={open} setOpen={setOpen} />;
-  const run = (f: () => unknown) => () => { setOpen(false); void f(); };
+  const run = (f: () => unknown) => () => { setOpen(false); void f(); }, plan = on.account === "tensorpass" && state.status === "connected", who = plan ? on.providerName : whoAnswers(on);
   return <Popover.Root open={open} onOpenChange={setOpen}>
-    <Popover.Trigger className="pill who" aria-label={`${on.providerName}, ${nice(on.model)}. Change AI or model`}><span>{on.model ? nice(on.model) : on.providerName}</span><ChevronDown /></Popover.Trigger>
+    <Popover.Trigger className="pill who" aria-label={plan ? `${who}. Change AI` : `${on.providerName}, ${nice(on.model)}. Change AI or model`}><span>{who}</span><ChevronDown /></Popover.Trigger>
     <Popover.Portal><Popover.Positioner side="top" align="start" sideOffset={8} className="over"><Popover.Popup className="pop">
       {on.account ? null : <button className="row" onClick={run(async () => { await client.disconnect(); await client.connect(); })}><RefreshCw /><span>Change AI or model<small>Opens your AI Wallet, where the model and its thinking level are set</small></span></button>}
       {state.status === "connected" && state.otherSource && <button className="row" onClick={run(() => client.answerWith(state.otherSource === "wallet" ? "wallet" : "web"))}><Repeat2 /><span>Answer with {state.otherSource === "wallet" ? "AI Wallet" : "my other account"}</span></button>}
       {on.account === "tensorpass" && state.status !== "connected" && <button className="row" onClick={run(openPicker)}><Sparkles /><span>Use my own AI</span></button>}
+      {plan && <button className="row" onClick={run(async () => { await client.signOut(); openPicker(); })}><Sparkles /><span>Use another AI<small>Signs you out of TensorPass first</small></span></button>}
       {state.status === "connected" && <button className="row" onClick={run(() => client.disconnect())}><LogOut /><span>Sign out</span></button>}
     </Popover.Popup></Popover.Positioner></Popover.Portal>
   </Popover.Root>;
