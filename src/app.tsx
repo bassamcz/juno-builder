@@ -31,13 +31,15 @@ const drafts = new Map<string, string>(Object.entries(JSON.parse(sessionStorage[
 const HINTS = ["A checkout form for a flower shop", "A chart of rain this week", "A player for a cat radio station"];
 const keepDraft = (at: string, v: string) => { drafts.set(at, v); sessionStorage["juno-drafts"] = JSON.stringify(Object.fromEntries(drafts)); };
 
-const placeNow = (): Place => localStorage["juno-place"] === "phone" ? "phone" : "web";
+/** On a phone everything is made for a phone: a web page cannot be judged on a screen that small. */
+const onPhone = () => matchMedia("(max-width:560px)").matches;
+const placeNow = (): Place => onPhone() || localStorage["juno-place"] === "phone" ? "phone" : "web";
 
 function Composer({ at, big, hint, ideas, busy, onStop, send }: { at: string; big?: boolean; hint: string; ideas?: Idea[]; busy?: boolean; onStop?: () => void; send: (text: string) => void }) {
   const [text, setText] = useState(drafts.get(at) ?? ""), [careful, setCareful] = useState(localStorage["juno-careful"] === "1");
   const field = useRef<HTMLTextAreaElement>(null);
   const [place, setPlace] = useState(placeNow), choose = (p: Place) => { setPlace(p); localStorage["juno-place"] = p; };
-  const put = (v: string) => { const said = named(v); if (big && said && said !== named(text)) choose(said); setText(v); keepDraft(at, v); }; // "for iPhone" turns the switch
+  const put = (v: string) => { const said = named(v); if (big && !onPhone() && said && said !== named(text)) choose(said); setText(v); keepDraft(at, v); }; // "for iPhone" turns the switch
   useLayoutEffect(() => { const f = field.current!; f.style.height = "0"; f.style.height = Math.min(f.scrollHeight, 220) + "px"; }, [text]);
   useEffect(() => { if (matchMedia("(pointer:fine)").matches) field.current!.focus({ preventScroll: true }); }, [at]);
   useEffect(() => { const clear = () => setText(drafts.get(at) ?? ""); addEventListener("juno-sent", clear); return () => removeEventListener("juno-sent", clear); }, [at]);
@@ -65,7 +67,7 @@ function Composer({ at, big, hint, ideas, busy, onStop, send }: { at: string; bi
           <button type="button" className="pill" aria-label="Think longer" aria-pressed={careful} onClick={() => { setCareful(!careful); localStorage["juno-careful"] = careful ? "" : "1"; }}><Brain /><span>Think longer</span></button>
         </Tip>
         <i />
-        {big && <div className="switch" role="group" aria-label="Made for">{(["web", "phone"] as const).map((p) => <button key={p} type="button" aria-pressed={p === place} onClick={() => choose(p)}>{p === "web" ? "Web" : "Phone"}</button>)}</div>}
+        {big && !onPhone() && <div className="switch" role="group" aria-label="Made for">{(["web", "phone"] as const).map((p) => <button key={p} type="button" aria-pressed={p === place} onClick={() => choose(p)}>{p === "web" ? "Web" : "Phone"}</button>)}</div>}
         {busy ? <Tip text="Stop"><button type="button" className="round" aria-label="Stop" onClick={onStop}><Square className="solid" /></button></Tip>
           : <button className="round" aria-label="Send" disabled={!text.trim()}><ArrowUp /></button>}
       </div>

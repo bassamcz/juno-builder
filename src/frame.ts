@@ -168,6 +168,8 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown,
       else if (any && !whole && !cut && !(made() && el.matches(".cover")) && !el.matches(".count:not(.on)")) out.set("none " + called(el), ["an empty spot where text should be", `${called(el)} holds "${any.slice(0, 30)}" but none of it can be seen: it is moved out of its box or see through. Text must be visible once the motion has ended.`]);
     }
     const all = nodes(document.body).filter((n) => vis(n.parentElement!));
+    if (made()) for (const f of document.querySelectorAll("input:not([type=checkbox],[type=radio],[type=range],[type=file]),select")) { const a = f.getBoundingClientRect(); // a button inside a field stands in the middle of it
+      for (const b of f.parentElement!.querySelectorAll("button")) { const r = b.getBoundingClientRect(); if (vis(f) && vis(b) && r.left > a.left && r.right <= a.right + 2 && r.top < a.bottom - 4 && r.bottom > a.top + 4 && (r.top < a.top - 1 || r.bottom > a.bottom + 1)) out.set("hangs " + called(b), ["a button hanging out of its field", `${called(b)} stands inside the field but sticks out of it. Put only the input and the button in <div class="with-icon">, and the label above that div.`]); } }
     const page = made() && document.querySelector(".c.window"), edge = page && page.getBoundingClientRect();
     if (edge) for (const n of all) { // a page has margins, only a row that moves sideways may touch its sides
       let up = n.parentElement!, loose = false; while (up !== page && page.contains(up)) { const s = getComputedStyle(up); loose ||= s.transform !== "none" || s.overflowX !== "visible" || /absolute|fixed/.test(s.position); up = up.parentElement!; }

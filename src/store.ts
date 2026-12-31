@@ -3,7 +3,7 @@
 import { AiConnect, answeringState, runConversation, WalletRequestError } from "@tensorpass/aiconnect";
 import type { ChatMessage, ToolSource } from "@tensorpass/aiconnect";
 import { builtInFailureMessages, failureText } from "@tensorpass/aiconnect-react";
-import { bare, CAREFUL, cardsFor, kindNames, mend, patch, PLAIN, SECOND_LOOK, remixAsk, sofar, startAsk, startFor, systemFor, unknown, withKit, written } from "./rules";
+import { bare, CAREFUL, cardsFor, kindNames, mend, patch, PLAIN, SECOND_LOOK, remixAsk, sofar, startAsk, isHero, startFor, systemFor, unknown, withKit, written } from "./rules";
 import { backdrop, check, groundOf, isDark, screenOf, split, type Version } from "./frame";
 import { isPage, kindOf, screenFor, type Place, type Screen } from "./sketch";
 
@@ -109,16 +109,16 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
   const before = old ?? c.versions.at(-1), code = before && (before.kit ? bare(before.html) : before.html);
   const question = remixed ? remixAsk(remixed.title, codeOf(remixed), text)
     : before ? `${text}\n\n(${old ? "I am looking at an earlier version and want the change made to that one. This is it:" : "This is the whole component as it is now:"})\n${code}` : text;
-  const frame = c.versions.length ? undefined : isPage(text, c.place) ? "window" : "part", start = kit && frame ? startFor(text, frame, careful) : undefined;
+  const frame = c.versions.length ? undefined : isPage(text, c.place) || kit && isHero(text) ? "window" : "part", start = kit && frame ? startFor(text, frame, careful) : undefined;
   const where = c.place === "web" ? "on a wide screen and a phone" : "on a phone";
   const again = c.versions.length > 0, live = !!kit && !!frame && !start;
   const rootOf = (own: string) => split(own).html.match(/<[a-z][^>]*>/i)?.[0] ?? "";
   const dress = (own: string): Pick<Version, "html" | "background" | "screen" | "kit"> => { const root = rootOf(own), wide = c.place === "web" && /\bc phone\b/.test(root); // the same component, which the kit lays out in two halves where there is room
-    return { kit: true, html: withKit(wide ? own.replace(/(class="[^"]*\bc phone)(?! web\b)/, "$1 web") : own), background: groundOf(own), screen: wide ? "web" : !/\bwindow\b/.test(root) ? "part" : screenFor(text) === "tablet" ? "tablet" : "web" }; };
+    return { kit: true, html: withKit(wide ? own.replace(/(class="[^"]*\bc phone)(?! web\b)/, "$1 web") : own), background: groundOf(own), screen: wide ? "web" : !/\bwindow\b/.test(root) ? "part" : c.place === "phone" ? "phone" : screenFor(text) === "tablet" ? "tablet" : "web" }; };
   if (start) drafts.set(c.id, { name: "", ...dress(start.html) }); // only its shape is seen, until theirs is there
   const draw = () => remixed ? now(`Rebuilding ${remixed.title} your way`, `Rebuilt ${remixed.title} your way`) : again ? now("Making your change", "Made your change") : now("Drawing it", "Drew it");
 
-  let tries = 0, last = "", source = code ?? start?.html ?? "", said = "", looked = false, turned = false, waiting: Version | null = null, wrote = "", drawn = 0, drawnAt = 0;
+  let tries = 0, last = "", source = code ?? start?.html ?? "", said = "", looked = false, turned = false, strayed = false, waiting: Version | null = null, wrote = "", drawn = 0, drawnAt = 0;
   /** What is written so far gives the grey shapes their real places. */
   const follow = () => { const own = sofar(written(wrote).html); if (own.length - drawn < 160 || Date.now() - drawnAt < 900) return; drawn = own.length; drawnAt = Date.now(); drafts.set(c.id, { name: "", ...dress(own) }); bump(); };
   const publish = (v: Version) => { waiting = null; if (t.version === undefined) t.version = c.versions.push(v) - 1; else c.versions[t.version] = v; if (c.versions.length === 1) c.title = v.name; };
@@ -132,6 +132,7 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
       const changes = String(args.changes ?? ""), html = String(args.html ?? "").trim() || changes.trim() ? String(args.html ?? "") : written(wrote).html; wrote = "";
       const own = mend(html.trim() || !changes.trim() || !source ? html : patch(source, changes)).replace(/<script(?: [^>]*)?>(?:(?!<\/script>)[\s\S])*$/i, "$&\n</script>").replace(/>[^<>]*$/, ">"); // some forget to close it, some write their ideas under it
       if (!own.trim()) throw new Error("html is empty.");
+      if (start?.keep && !strayed && !own.includes(start.keep)) { strayed = true; throw new Error(`That is not made from the finished piece. Keep its layout and its classes, and send only "changes" to the piece they gave you: the names, the words, the photos, the prices, the --main colour, and what they asked for that it lacks.`); }
       source = own; if (!tries) said = String(args.answer ?? "").trim(); // the ones after a repair only say what was wrong
       if (own.length > 60000) throw new Error("html is over 60,000 characters. Make the component smaller.");
       const root = rootOf(own), asked = backdrop(args.background);
