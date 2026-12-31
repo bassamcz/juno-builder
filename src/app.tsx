@@ -315,7 +315,6 @@ function App() {
 const WORDS = { ...builtInWebMessages.en, connect: { ...builtInWebMessages.en.connect, continueWith: "{account}", withApp: "the TensorPass app", byExtension: "Needs extension", byApp: "Needs the app" } };
 function Root() {
   useSyncExternalStore(store.subscribe, store.snapshot);
-  useEffect(() => { if (store.client.walletRoute.kind !== "install") document.documentElement.style.setProperty("--wallet", '"the TensorPass app"'); }, []);
   return <AiConnectProvider client={store.client} webMessages={WORDS}><App /></AiConnectProvider>;
 }
 fonts.then(() => createRoot(document.getElementById("app")!).render(<Root />)); // the same file the page itself is set in, so nothing waits longer
