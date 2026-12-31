@@ -21,9 +21,11 @@ function skeleton(canvas: HTMLCanvasElement) {
     const light = g.createLinearGradient(x - 150, 0, x + 150, 90), base = dark ? [46, 46, 46] : [233, 233, 233], strong = dark ? 0.34 : 0.42;
     light.addColorStop(0, `rgb(${base})`); light.addColorStop(1, `rgb(${base})`);
     if (!calm()) HUES.forEach((c, i) => light.addColorStop(0.2 + i * 0.15, `rgb(${base.map((v, k) => v + (c[k] - v) * strong * Math.sin(((i + 1) / 6) * Math.PI) | 0)})`));
+    const root = slots.find((s) => s.b && s.to.card !== undefined), k = root && place(root, ms), near = (p: number, q: number) => Math.abs(p - q) < 2;
     for (const s of slots) {
       const b = place(s, ms); if (b.a < 0.01) continue;
-      g.globalAlpha = b.a; g.beginPath(); g.roundRect(b.x, b.y, Math.max(0, b.w), Math.max(0, b.h), Math.max(0, Math.min(b.r, b.w / 2, b.h / 2)));
+      g.globalAlpha = b.a; g.beginPath(); const r = Math.max(0, Math.min(b.r, b.w / 2, b.h / 2)), top = k && near(b.y, k.y), foot = k && near(b.y + b.h, k.y + k.h), left = k && near(b.x, k.x), right = k && near(b.x + b.w, k.x + k.w);
+      g.roundRect(b.x, b.y, Math.max(0, b.w), Math.max(0, b.h), k ? [[top, left], [top, right], [foot, right], [foot, left]].map(([p, q]) => p && q ? Math.max(r, k.r) : r) : r); // what fills a corner of the component has that corner
       if (b.card === undefined) { g.fillStyle = light; g.fill(); continue; }
       if (b.card) { g.fillStyle = b.card; g.fill(); } else if (!b.line) { g.fillStyle = dark ? "#242424" : "#f5f5f5"; g.fill(); }
       if (b.line) { g.strokeStyle = dark ? "#303030" : "#e6e6e6"; g.stroke(); }
@@ -127,7 +129,7 @@ export function Stage({ version, busy, caption, ask, like, size, screen, moved, 
       const f = document.createElement("iframe"); f.className = "under"; f.title = ""; f.src = like; at.frame = f; at.shown = undefined; at.ready = false;
       f.onload = () => setTimeout(() => { if (at.frame !== f || at.bones !== bones) return; at.ready = true; const own = extent(measure(f.contentDocument!), f.contentDocument!.body.scrollHeight > f.clientHeight ? f.contentDocument!.body.scrollHeight : 0); if (own) onOwn(own); shape(); }, 250);
       box.current!.append(f);
-    } else { if (wantsDark(ask)) back("#0f0f0f"); shape(); }
+    } else if (!latest.current.version) { if (wantsDark(ask)) back("#0f0f0f"); shape(); }
   }, [busy]);
 
   useEffect(() => {

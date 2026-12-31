@@ -3,7 +3,7 @@
 import { AiConnect, answeringState, runConversation, WalletRequestError } from "@tensorpass/aiconnect";
 import type { ChatMessage, ToolSource } from "@tensorpass/aiconnect";
 import { builtInFailureMessages, failureText } from "@tensorpass/aiconnect-react";
-import { bare, CAREFUL, cardsFor, kindNames, mend, patch, PLAIN, SECOND_LOOK, remixAsk, startAsk, startFor, systemFor, unknown, withKit } from "./rules";
+import { bare, CAREFUL, cardsFor, kindNames, mend, patch, PLAIN, SECOND_LOOK, remixAsk, sofar, startAsk, startFor, systemFor, unknown, withKit, written } from "./rules";
 import { backdrop, check, groundOf, isDark, screenOf, split, type Version } from "./frame";
 import { screenFor, type Screen } from "./sketch";
 
@@ -60,7 +60,7 @@ export function pickModel(id: string) { model = localStorage["juno-model"] = id;
 // ---- what the AI can do here
 const words = (description: string) => ({ type: "string", description }), NEXT = { type: "array", items: { type: "string" }, description: "Exactly three changes this visitor would most likely ask for next, each two or three words and at most 14 characters, written as they would say it, such as: Add yearly. Never one they already asked for or that you offered before" };
 /** Without the kit the AI says itself what is behind the component and which screen it is for. */
-const tool = (kit: boolean) => ({ name: "show_component", description: "Run your component on a phone, press every button, fill in every form, and show it to the visitor once it is clean. Returns what to fix. The first time, send the whole component in html. After that, send only what differs in changes.",
+const tool = (kit: boolean, live: boolean) => ({ name: "show_component", description: `Run your component on a phone, press every button, fill in every form, and show it to the visitor once it is clean. Returns what to fix. The first time, ${live ? "write the whole component in your message and leave html out" : "send the whole component in html"}. After that, send only what differs in changes.`,
   inputSchema: { type: "object", properties: { name: words("What it is, in one to three words, such as: Pricing toggle"), answer: words("Always: one short sentence for the visitor on what you built or changed"),
     ...(kit ? {} : { background: words("What fills the whole page behind it, edge to edge: #ffffff, #0f0f0f for a dark component, or a CSS gradient in #rrggbb colours when they ask for a background"),
       screen: { ...words("What it is made for. web: a page, site or dashboard, 1280 by 800. tablet: 820 by 1180. phone: 390 by 844. part: one piece with no screen of its own"), enum: ["part", "web", "tablet", "phone"] } }),
@@ -74,6 +74,7 @@ export const codeOf = (r: Piece) => r.files.map((f) => `// ${f.name}\n${f.text}`
 function compact(messages: ChatMessage[]): ChatMessage[] {
   return messages.map((m): ChatMessage => {
     if (m.role === "tool" && typeof m.content === "string" && m.content.length > 3000) return { ...m, content: "(You read this earlier.)" };
+    if (m.role === "assistant" && typeof m.content === "string" && written(m.content).html) m = { ...m, content: written(m.content).said || "(I wrote the component.)" };
     if (m.role !== "assistant" || !m.toolCalls?.length) return m;
     return { ...m, toolCalls: m.toolCalls.map((c) => c.name === "show_component" ? { ...c, arguments: { ...c.arguments, ...(c.arguments.html ? { html: "(left out)" } : {}), ...(c.arguments.changes ? { changes: "(left out)" } : {}) } } : c) };
   });
@@ -108,25 +109,29 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
   const question = remixed ? remixAsk(remixed.title, codeOf(remixed), text)
     : before ? `${text}\n\n(${old ? "I am looking at an earlier version and want the change made to that one. This is it:" : "This is the whole component as it is now:"})\n${code}` : text;
   const frame = c.versions.length ? undefined : /web|tablet/.test(screenFor(text)) ? "window" : "part", start = kit && frame ? startFor(text, frame, careful) : undefined;
-  const again = c.versions.length > 0;
+  const again = c.versions.length > 0, live = !!kit && !!frame && !start;
+  const dress = (own: string): Pick<Version, "html" | "background" | "screen" | "kit"> => ({ kit: true, html: withKit(own), background: groundOf(own), screen: !/\bwindow\b/.test(split(own).html.match(/<[a-z][^>]*>/i)?.[0] ?? "") ? "part" : screenFor(text) === "tablet" ? "tablet" : "web" });
+  if (start) drafts.set(c.id, { name: "", ...dress(start.html) }); // only its shape is seen, until theirs is there
   const draw = () => remixed ? now(`Rebuilding ${remixed.title} your way`, `Rebuilt ${remixed.title} your way`) : again ? now("Making your change", "Made your change") : now("Drawing it", "Drew it");
 
-  let tries = 0, last = "", source = code ?? start?.html ?? "", said = "", looked = false, turned = false, waiting: Version | null = null;
+  let tries = 0, last = "", source = code ?? start?.html ?? "", said = "", looked = false, turned = false, waiting: Version | null = null, wrote = "", drawn = 0, drawnAt = 0;
+  /** What is written so far gives the grey shapes their real places. */
+  const follow = () => { const own = sofar(written(wrote).html); if (own.length - drawn < 160 || Date.now() - drawnAt < 900) return; drawn = own.length; drawnAt = Date.now(); drafts.set(c.id, { name: "", ...dress(own) }); bump(); };
   const publish = (v: Version) => { waiting = null; if (t.version === undefined) t.version = c.versions.push(v) - 1; else c.versions[t.version] = v; if (c.versions.length === 1) c.title = v.name; };
 
   const tools: ToolSource = {
-    async listTools() { return [tool(kit)]; },
+    async listTools() { return [tool(kit, live)]; },
     async callTool(name, args) {
       signal.throwIfAborted(); // a wallet may answer after the visitor pressed Stop
       if (t.version !== undefined) { enough.abort(); throw new Error("It is already shown."); } // some models never stop calling
       if (name !== "show_component") throw new Error(`Unknown tool ${name}`);
-      const html = String(args.html ?? ""), changes = String(args.changes ?? "");
+      const changes = String(args.changes ?? ""), html = String(args.html ?? "").trim() || changes.trim() ? String(args.html ?? "") : written(wrote).html; wrote = "";
       const own = mend(html.trim() || !changes.trim() || !source ? html : patch(source, changes)).replace(/<script(?: [^>]*)?>(?:(?!<\/script>)[\s\S])*$/i, "$&\n</script>").replace(/>[^<>]*$/, ">"); // some forget to close it, some write their ideas under it
       if (!own.trim()) throw new Error("html is empty.");
       source = own; if (!tries) said = String(args.answer ?? "").trim(); // the ones after a repair only say what was wrong
       if (own.length > 60000) throw new Error("html is over 60,000 characters. Make the component smaller.");
       const root = split(own).html.match(/<[a-z][^>]*>/i)?.[0] ?? "", asked = backdrop(args.background);
-      const made: Pick<Version, "html" | "background" | "screen" | "kit"> = kit ? { kit, html: withKit(own), background: groundOf(own), screen: !/\bwindow\b/.test(root) ? "part" : screenFor(text) === "tablet" ? "tablet" : "web" }
+      const made: Pick<Version, "html" | "background" | "screen" | "kit"> = kit ? dress(own)
         : { html: own, background: /\bdark\b/.test(root) && !asked.includes("gradient") && !isDark(asked) ? "#0f0f0f" : asked, screen: ["part", "web", "tablet", "phone"].includes(String(args.screen)) ? args.screen as Screen : c.versions.length ? screenOf(c.versions.at(-1)!) : screenFor(text) };
       if (kit && !turned && !c.versions.length && (made.screen === "part") === /web|tablet/.test(screenFor(text))) { turned = true; throw new Error(made.screen === "part" ? `They asked for a page. Build it again with the root "c window".` : `They asked for one component, not a page. Build only that, with the root "c part" or "c phone".`); }
       const v: Version = { name: String(args.name || "Your component").slice(0, 48), ...made, next: Array.isArray(args.next) ? args.next.filter((x) => typeof x === "string" && x.trim()).map((x) => (x as string).trim().replace(/\.$/, "")) : [] };
@@ -160,10 +165,16 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
   const either = AbortSignal.any([signal, enough.signal]);
   const stopped = new Promise<never>((_, no) => either.addEventListener("abort", () => no(either.reason))); // so Stop does not wait for the wallet
   try {
-    const added = await Promise.race([stopped, runConversation({ session, signal: either, tools, maxSteps: 14, messages: [{ role: "system", content: (kit ? systemFor(kinds, frame) : PLAIN) + (careful ? CAREFUL : "") }, ...asked],
-      onText(d) { if (either.aborted) return; if (t.version !== undefined) drop(); t.answer += d; bump(); }, onToolCall() { if (!either.aborted) t.answer = ""; } })]);
+    const talk: ChatMessage[] = [{ role: "system", content: (kit ? systemFor(kinds, frame, live) : PLAIN) + (careful ? CAREFUL : "") }, ...asked], added: ChatMessage[] = [];
+    for (let round = 0; round < 6; round++) {
+      added.push(...await Promise.race([stopped, runConversation({ session, signal: either, tools, maxSteps: 14, messages: [...talk, ...added],
+        onText(d) { if (either.aborted) return; if (t.version !== undefined) drop(); if (!live) { t.answer += d; return bump(); } wrote += d; const { html, said: words } = written(wrote); if (html) follow(); if (words !== t.answer) { t.answer = words; bump(); } },
+        onToolCall() { if (!either.aborted) t.answer = ""; } })]));
+      if (!live || !written(wrote).html) break;
+      added.push({ role: "user", content: String(await tools.callTool("show_component", { name: text[0].toUpperCase() + text.slice(1, 48), answer: t.answer }).catch((e: Error) => { either.throwIfAborted(); return e.message; })) }); // it wrote the component and stopped there: that counts as showing it
+    }
     drop(); if (waiting) publish(waiting);
-    const say = added.findLast((m) => m.role === "assistant"); t.answer = (typeof say?.content === "string" && say.content.trim()) || t.answer;
+    const say = added.findLast((m) => m.role === "assistant"); t.answer = (typeof say?.content === "string" && written(say.content).said) || t.answer;
     c.messages = [...asked.slice(0, -1), { role: "user", content: text }, ...added]; t.state = "done";
   } catch (e) {
     drop(); if (waiting) publish(waiting);

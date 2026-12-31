@@ -162,7 +162,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown,
       }
       if (cut && (low || !whole || b.width < 200)) out.set("cut " + called(el), ["text that is cut off", `"${low || cut}" is cut off by ${called(el)}, which is ${Math.round(b.width)} by ${Math.round(b.height)} px and hides what sticks out. Let the box grow with its text.`]);
       else if (lost && whole > 1) out.set("lost " + called(el), ["text that is cut off", `"${lost}" does not fit in ${called(el)} and is hidden below its edge. Remove its height, aspect-ratio and overflow hidden, so it grows with its content.`]);
-      else if (any && !whole && !cut && !(made() && el.matches(".cover"))) out.set("none " + called(el), ["an empty spot where text should be", `${called(el)} holds "${any.slice(0, 30)}" but none of it can be seen: it is moved out of its box or see through. Text must be visible once the motion has ended.`]);
+      else if (any && !whole && !cut && !(made() && el.matches(".cover")) && !el.matches(".count:not(.on)")) out.set("none " + called(el), ["an empty spot where text should be", `${called(el)} holds "${any.slice(0, 30)}" but none of it can be seen: it is moved out of its box or see through. Text must be visible once the motion has ended.`]);
     }
     const all = nodes(document.body).filter((n) => vis(n.parentElement!));
     all.slice(1).forEach((n, i) => {
