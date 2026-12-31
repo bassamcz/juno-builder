@@ -118,7 +118,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown,
       const under: number[][] = []; let skip = false;
       for (const b of stack.slice(at)) {
         const s = getComputedStyle(b);
-        if ((s.backgroundImage !== "none" && !b.matches(".btn")) || /^(IMG|CANVAS|VIDEO)$/i.test(b.tagName)) { skip = true; break; }
+        if ((s.backgroundImage !== "none" && !b.matches(".btn")) || b.matches(".book:has(img)") || /^(IMG|CANVAS|VIDEO)$/i.test(b.tagName)) { skip = true; break; }
         const c = rgba(s.backgroundColor); under.push(c); if (c[3] > 0.99) break;
       }
       if (skip) { // on a photo of a header only light words can be read, and only what the kit shades
@@ -168,6 +168,13 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown,
       else if (any && !whole && !cut && !(made() && el.matches(".cover")) && !el.matches(".count:not(.on)")) out.set("none " + called(el), ["an empty spot where text should be", `${called(el)} holds "${any.slice(0, 30)}" but none of it can be seen: it is moved out of its box or see through. Text must be visible once the motion has ended.`]);
     }
     const all = nodes(document.body).filter((n) => vis(n.parentElement!));
+    const page = made() && document.querySelector(".c.window"), edge = page && page.getBoundingClientRect();
+    if (edge) for (const n of all) { // a page has margins, only a row that moves sideways may touch its sides
+      let up = n.parentElement!, loose = false; while (up !== page && page.contains(up)) { const s = getComputedStyle(up); loose ||= s.transform !== "none" || s.overflowX !== "visible" || /absolute|fixed/.test(s.position); up = up.parentElement!; }
+      if (loose) continue;
+      const off = lines(n).find((r) => r.width > 1 && (r.right > edge.right + 1 || r.left < edge.left + 6));
+      if (off) { out.set("side", ["text that touches the side", `"${n.textContent!.trim().slice(0, 30)}" ${off.right > edge.right + 1 ? "runs off the side of the page" : "stands against the side of the page"}. Put what is under the photo in <main class="main">, which has the margins, and let every row shrink or wrap on a 390 px phone.`]); break; }
+    }
     for (const n of all) { const t = n.data.trim(), rows = new Set(lines(n).map((r) => Math.round(r.top))).size; if (rows > 2 && t.length / rows < 5) out.set("thin " + t, ["a column that is too narrow", `"${t.slice(0, 30)}" is broken into ${rows} lines, a few letters each. Its column has no room: make the other columns narrower or leave one out.`]); }
     if (made()) for (const b of document.querySelectorAll(".btn")) { const up = b.parentElement!, s = getComputedStyle(up), by = b.getBoundingClientRect().right - up.getBoundingClientRect().right + parseFloat(s.paddingRight); if (vis(b) && by > 3 && !/absolute|fixed/.test(getComputedStyle(b).position)) out.set("out " + called(b), ["a button wider than its place", `${called(b)} sticks ${Math.round(by)} px out of the box it is in. Give it fewer words.`]); }
     all.slice(1).forEach((n, i) => {
