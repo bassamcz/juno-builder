@@ -301,6 +301,7 @@ function App() {
   };
   useEffect(() => { if (waiting.current && answeringState(state)) start(waiting.current); }, [state]);
   const was = useRef(false);
+  useLayoutEffect(() => { if (document.querySelector(".aic-choice-tag")) document.querySelector<HTMLElement>(".aic-choice-more[aria-expanded=false]")?.click(); }, [isPickerOpen, state.status]); // every AI at once: the library starts with four and has no setting for it
   useEffect(() => { if (was.current && !isPickerOpen && !/^(connecting|signingIn|connected)$/.test(client.state.status)) hold(null); was.current = isPickerOpen; }, [isPickerOpen]);
   useLayoutEffect(() => { scrollTo(0, 0); document.title = home ? "Juno: build a component with your own AI" : `${chat?.title ?? piece?.title} | Juno`; }, [hash, chat?.title, piece]);
 
@@ -311,10 +312,10 @@ function App() {
   </Tooltip.Provider>;
 }
 
-const WORDS = { ...builtInWebMessages.en, connect: { ...builtInWebMessages.en.connect, byExtension: "Needs extension", byApp: "Needs the app" } };
+const WORDS = { ...builtInWebMessages.en, connect: { ...builtInWebMessages.en.connect, continueWith: "{account}", withApp: "the TensorPass app", byExtension: "Needs extension", byApp: "Needs the app" } };
 function Root() {
   useSyncExternalStore(store.subscribe, store.snapshot);
-  useEffect(() => { if (store.client.walletRoute.kind !== "install") document.documentElement.style.setProperty("--wallet", '"with the TensorPass app"'); }, []);
+  useEffect(() => { if (store.client.walletRoute.kind !== "install") document.documentElement.style.setProperty("--wallet", '"the TensorPass app"'); }, []);
   return <AiConnectProvider client={store.client} webMessages={WORDS}><App /></AiConnectProvider>;
 }
 fonts.then(() => createRoot(document.getElementById("app")!).render(<Root />)); // the same file the page itself is set in, so nothing waits longer

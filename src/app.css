@@ -204,13 +204,12 @@ body:has(.home){background:linear-gradient(var(--page),var(--page)) #1f4a78} /* 
 #app :is(.aic-primary,.aic-choice[data-primary]){background:var(--ink);color:#fff}#app .aic-primary{height:48px;border-radius:14px;font:500 15px/1 var(--font)}#app .aic-primary[data-secondary]{background:var(--card);border:1px solid var(--line);color:var(--ink)}#app .aic-choice[data-primary] small{color:#ffffffb3}
 #app :is(.aic-step-title,.aic-web-title){font-size:18px;font-weight:600}
 @media(hover:hover){#app :is(.aic-choice,.aic-link,.aic-text-button,.aic-icon-button,.aic-primary[data-secondary]):hover{background:var(--hover);color:var(--ink)}#app :is(.aic-primary:not([data-secondary]),.aic-choice[data-primary]):hover{background:#3d3d3d;color:#fff}}
-/* without the wallet the list is three ways in: free, your own AI through the wallet, or OpenRouter. The sections are drawn over the library's one list */
-#app .aic-choices:has(.aic-choice-tag){gap:8px}.aic-choices:has(.aic-choice-tag) .aic-choice-list{display:contents}
-.aic-choices:has(.aic-choice-tag) :is(li,.aic-choice-more){order:2}.aic-choices:has(.aic-choice-tag) li:has([data-provider=tensorpass-plan]){order:1}.aic-choices:has(.aic-choice-tag) :is(li:has([data-provider=openrouter]),.aic-choice-after,.aic-web-failure,.aic-web-note){order:3}
-.aic-choices:has(.aic-choice-tag) .aic-choice-more{order:2}
-.aic-choices:has(.aic-choice-tag) li:is(:has([data-provider=tensorpass-plan]),:has([data-provider=chatgpt]))::before{display:block;padding:8px 4px;color:var(--dim);font:500 13px/1.3 var(--font)}
-li:has([data-provider=tensorpass-plan])::before{content:"Free"}li:has([data-provider=chatgpt])::before{content:"Your own AI, " var(--wallet,"with the AI Wallet extension")}
-.aic-choices:has(.aic-choice-tag) li:has([data-provider=openrouter])::before{content:"or";display:block;padding:2px 0 10px;color:var(--dim);font:400 13px/1.3 var(--font);text-align:center;background:linear-gradient(var(--line),var(--line)) 0 9px/calc(50% - 20px) 1px no-repeat,linear-gradient(var(--line),var(--line)) 100% 9px/calc(50% - 20px) 1px no-repeat}
-#app .aic-choice-tag{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* without the wallet: TensorPass, "or", then every other AI as a tile, all on one screen */
+.aic-choice-name::before{content:"Continue with "}
+.aic-choices:has(.aic-choice-tag) .aic-choice-list{grid-template-columns:repeat(3,minmax(0,1fr))}.aic-choices:has(.aic-choice-tag) li:has([data-provider=tensorpass-plan]),.aic-choices:has(.aic-choice-tag) .aic-choice-list::after{grid-column:1/-1}
+.aic-choices:has(.aic-choice-tag) li:has([data-provider=tensorpass-plan])::after{content:"or";display:block;margin:14px 0 6px;color:var(--dim);font:400 14px/20px var(--font);text-align:center;background:linear-gradient(var(--line),var(--line)) 0 50%/calc(50% - 22px) 1px no-repeat,linear-gradient(var(--line),var(--line)) 100% 50%/calc(50% - 22px) 1px no-repeat}
+.aic-choices:has(.aic-choice-tag) .aic-choice-list::after{content:"All but OpenRouter need " var(--wallet,"the AI Wallet extension");padding:6px 0 0;color:var(--dim);font:400 13px/1.4 var(--font);text-align:center}
+#app .aic-choices:has(.aic-choice-tag) .aic-choice:not([data-provider=tensorpass-plan]){flex-direction:column;justify-content:center;gap:6px;height:76px;padding:8px 4px;font-size:14px;text-align:center}.aic-choices:has(.aic-choice-tag) .aic-choice:not([data-provider=tensorpass-plan]) .aic-choice-name{flex:none}.aic-choices:has(.aic-choice-tag) .aic-choice:not([data-provider=tensorpass-plan]) .aic-choice-name::before{content:none}
+.aic-choices:has(.aic-choice-tag) .aic-choice-more[aria-expanded=true]{display:none}#app .aic-choice-tag{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#app .aic-choice{position:relative}
 @media(max-width:560px){#app .aic-backdrop{padding:10px}#app .aic-backdrop[open]{align-items:flex-end}#app .aic-card{width:100%;padding-inline:12px}#app .aic-choice{gap:10px;padding-inline:12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.verb{color:var(--ink);background:none}}
