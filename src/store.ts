@@ -109,7 +109,7 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
   const before = old ?? c.versions.at(-1), code = before && (before.kit ? bare(before.html) : before.html);
   const question = remixed ? remixAsk(remixed.title, codeOf(remixed), text)
     : before ? `${text}\n\n(${old ? "I am looking at an earlier version and want the change made to that one. This is it:" : "This is the whole component as it is now:"})\n${code}` : text;
-  const frame = c.versions.length ? undefined : isPage(text, c.place) || kit && isHero(text) ? "window" : "part", start = kit && frame ? startFor(text, frame, careful) : undefined;
+  const frame = c.versions.length ? undefined : isPage(text) || kit && isHero(text) ? "window" : "part", start = kit && frame ? startFor(text, frame, careful) : undefined;
   const where = c.place === "web" ? "on a wide screen and a phone" : "on a phone";
   const again = c.versions.length > 0, live = !!kit && !!frame && !start;
   const rootOf = (own: string) => split(own).html.match(/<[a-z][^>]*>/i)?.[0] ?? "";
