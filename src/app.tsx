@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { Popover } from "@base-ui/react/popover";
 import { Combobox } from "@base-ui/react/combobox";
-import { AiConnectProvider, useAiConnect } from "@tensorpass/aiconnect-react";
+import { AiConnectProvider, builtInWebMessages, useAiConnect } from "@tensorpass/aiconnect-react";
 import { answeringState } from "@tensorpass/aiconnect";
 import { ArrowUp, Brain, Check, ChevronDown, Copy, History, LayoutGrid, LogOut, MessageSquare, RefreshCw, Repeat2, Search, Sparkles, Square, SquarePen, X } from "lucide-react";
 import "@tensorpass/aiconnect-react/styles.css";
@@ -311,8 +311,9 @@ function App() {
   </Tooltip.Provider>;
 }
 
+const WORDS = { ...builtInWebMessages.en, connect: { ...builtInWebMessages.en.connect, byExtension: "Needs extension", byApp: "Needs the app" } };
 function Root() {
   useSyncExternalStore(store.subscribe, store.snapshot);
-  return <AiConnectProvider client={store.client}><App /></AiConnectProvider>;
+  return <AiConnectProvider client={store.client} webMessages={WORDS}><App /></AiConnectProvider>;
 }
 fonts.then(() => createRoot(document.getElementById("app")!).render(<Root />)); // the same file the page itself is set in, so nothing waits longer
