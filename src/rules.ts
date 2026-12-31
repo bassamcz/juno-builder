@@ -25,7 +25,7 @@ const MORE = `@media(min-width:561px){.c.phone{--sky:0px;height:auto;min-height:
 .c input[type=range]{margin:0}.c .note:not(.edge+.note){margin:0!important}.c .mid .row{text-align:left}.c .row:has(>:nth-child(4):last-child){grid-template-columns:auto minmax(0,1fr) auto auto}.c form:not([class]){display:grid;gap:12px}.c .foot:empty{display:none}.c.part .cover+:not(.main,.page){margin-top:16px}.float .with-icon .round{top:8px}
 .c.window>.cover+.main:not(:has(>.plans)){display:flex;flex-direction:column;justify-content:center}
 .c :is(.pic,.face):not(img,:has(img)){display:grid;place-items:center}
-.c .rows:has(>.press)>*{box-shadow:none}.c .row:has(.round,.count) :is(b,small){white-space:normal}
+.c .rows:has(>.press)>*{box-shadow:none} .c .line>span>:is(b:has(+small),b+small){display:block}.c .row:has(.round,.count) :is(b,small){white-space:normal}
 .c .pic.book{width:calc(var(--s,52px)*.69)!important;height:var(--s,52px)!important;border-radius:3px 7px 7px 3px!important;object-fit:cover!important;padding:0!important}`;
 const blocks = (css: string) => { const out: string[] = []; let deep = 0, from = 0; for (let i = 0; i < css.length; i++) { if (css[i] === "{") deep++; else if (css[i] === "}" && !--deep) { out.push(css.slice(from, i + 1).trim()); from = i + 1; } } return out; };
 const BLOCKS = blocks(KIT_CSS + MORE), MOVES = new Set(MOVES_JS.match(/[\w-]+/g)), DRAWN = new Set([...MOVES_JS.matchAll(/data-i="([\w-]+)"|turn\(\w+, "([\w-]+)"/g)].map((m) => m[1] ?? m[2])); // the icons the moves draw by themselves
