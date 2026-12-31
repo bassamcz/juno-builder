@@ -121,7 +121,10 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown,
         if ((s.backgroundImage !== "none" && !b.matches(".btn")) || /^(IMG|CANVAS|VIDEO)$/i.test(b.tagName)) { skip = true; break; }
         const c = rgba(s.backgroundColor); under.push(c); if (c[3] > 0.99) break;
       }
-      if (skip) continue;
+      if (skip) { // on a photo of a header only light words can be read, and only what the kit shades
+        const c = rgba(getComputedStyle(el).color); if (el.closest(".cover:not(:has(>.map))") && !el.closest(".card,.tray,.input,.btn,.chip") && light(c) * c[3] < 0.45) add("text that is hard to read", `${called(el)} is dark on a photo. Words on a photo are white and stand in .words, or put them under the photo.`);
+        continue;
+      }
       const s = getComputedStyle(el), bg = under.reverse().reduce((b, a) => over(a, b), [255, 255, 255, 1]), ink = over(rgba(s.color), bg);
       const [hi, lo] = [light(bg), light(ink)].sort((a, b) => b - a), ratio = (hi + 0.05) / (lo + 0.05), size = parseFloat(s.fontSize), big = size >= 24 || (size >= 18.6 && Number(s.fontWeight) >= 700);
       if (ratio < (big ? 2.9 : 4.3)) add("text that is hard to read", `${called(el)} has a contrast of ${ratio.toFixed(1)}. Text needs ${big ? 3 : 4.5}.`);
@@ -148,7 +151,7 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown,
       const c = clips(el); if ((!c.x && !c.y) || !vis(el)) continue;
       const b = el.getBoundingClientRect(), s = getComputedStyle(el); let whole = 0, cut = "", low = "", lost = "", any = "";
       for (const n of nodes(el)) {
-        if (made() && n.parentElement!.closest(".work")) continue; // the button is showing its ring or its tick
+        if (made() && n.parentElement!.closest(".work,.book")) continue; // the button is showing its ring or its tick, and a small book has no room for its title
         let up = n.parentElement!; while (up !== el && !clips(up).x && !clips(up).y && !scrolls(up)) up = up.parentElement!;
         if (up !== el) { whole++; continue; } // a closer box answers for these
         any ||= n.textContent!.trim();
@@ -156,12 +159,12 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown,
         if (!vis(n.parentElement!) || rgba(getComputedStyle(n.parentElement!).color)[3] < 0.05) continue;
         for (const r of lines(n)) {
           const v = r.height * 0.24, x = [r.left + 1.5, r.right - 1.5], y = [r.top + v, r.bottom - v];
-          if ((c.x && (x[1] <= b.left || x[0] >= b.right)) || (c.y && (y[1] <= b.top || y[0] >= b.bottom))) { if (c.y && y[0] >= b.bottom && !slid && s.maxHeight === "none" && s.maskImage === "none") lost ||= n.textContent!.trim().slice(0, 30); continue; }
+          if ((c.x && (x[1] <= b.left || x[0] >= b.right)) || (c.y && (y[1] <= b.top || y[0] >= b.bottom))) { if (c.y && (y[0] >= b.bottom || made() && el.matches(".cover") && y[1] <= b.top) && !slid && s.maxHeight === "none" && s.maskImage === "none") lost ||= n.textContent!.trim().slice(0, 30); continue; }
           if ((c.x && (x[0] < b.left - 0.5 || x[1] > b.right + 0.5)) || (c.y && (y[0] < b.top - 0.5 || y[1] > b.bottom + 0.5))) { cut ||= n.textContent!.trim().slice(0, 30); if (c.y && (y[0] < b.top - 0.5 || y[1] > b.bottom + 0.5) && s.maskImage === "none") low ||= cut; } else whole++;
         }
       }
       if (cut && (low || !whole || b.width < 200)) out.set("cut " + called(el), ["text that is cut off", `"${low || cut}" is cut off by ${called(el)}, which is ${Math.round(b.width)} by ${Math.round(b.height)} px and hides what sticks out. Let the box grow with its text.`]);
-      else if (lost && whole > 1) out.set("lost " + called(el), ["text that is cut off", `"${lost}" does not fit in ${called(el)} and is hidden below its edge. Remove its height, aspect-ratio and overflow hidden, so it grows with its content.`]);
+      else if (lost && whole > 1) out.set("lost " + called(el), ["text that is cut off", `"${lost}" does not fit in ${called(el)} and is hidden beyond its edge. Remove its height, aspect-ratio and overflow hidden, so it grows with its content.`]);
       else if (any && !whole && !cut && !(made() && el.matches(".cover")) && !el.matches(".count:not(.on)")) out.set("none " + called(el), ["an empty spot where text should be", `${called(el)} holds "${any.slice(0, 30)}" but none of it can be seen: it is moved out of its box or see through. Text must be visible once the motion has ended.`]);
     }
     const all = nodes(document.body).filter((n) => vis(n.parentElement!));
