@@ -24,9 +24,17 @@ export type Screen = "part" | "web" | "tablet" | "phone";
 export const SIZES: Record<Exclude<Screen, "part">, [number, number]> = { web: [1280, 800], tablet: [820, 1180], phone: [390, 844] };
 /** These are tall, with a photo across the top. */
 const HELD = new Set(["login", "chat", "media", "calendar", "form", "upload"]);
+/** What the switch in the question box says. A chat from before the switch has none. */
+export type Place = "web" | "phone";
+/** The device the words name, if any. */
+export const named = (ask: string): Place | undefined => /\b(i?phone|mobile|ios|android)\b(?! ?(number|field|input|no\b))/i.test(ask) ? "phone" : /\b(ipad|tablet|desktop|web(site|page)?s?)\b|\bmac app/i.test(ask) ? "web" : undefined;
 /** The likely screen, from the words of the request, until the AI has said it. */
 export const screenFor = (ask: string): Screen => /\b(i?phone|mobile|ios|android)\b(?! ?(number|field|input|no\b))/i.test(ask) ? "phone" : /\b(ipad|tablet)\b/i.test(ask) ? "tablet"
   : /\b(web)?(page|site)s?\b|\b(big|wide|full|half)[ -](of the )?screen|\bweb\b|\bdesktop|\bwindow\b|\bmac app/i.test(ask) || kindOf(ask) in PAGES ? "web" : /\bapp\b/i.test(ask) || (HELD.has(kindOf(ask)) && !/\b(button|toggle|switch|slider|dial|knob|tabs?|tooltip|badge|input|field|menu|picker|tv|television|robot)\b/i.test(ask)) ? "phone" : "part";
+/** A whole page, which nobody gets who chose the phone. */
+export const isPage = (ask: string, place?: Place) => place !== "phone" && /web|tablet/.test(screenFor(ask));
+/** The screen it opens on: a tall one becomes two halves on the web. */
+export const opensOn = (ask: string, place?: Place): Screen => isPage(ask, place) ? screenFor(ask) : place === "web" && screenFor(ask) === "phone" ? "web" : "part";
 /** How much room its shapes take without a background that fills the window, and the page when that is longer than its window. */
 export const extent = (all: Bone[], long = 0, b = all.filter((x) => x.x > 0 || x.y > 0)): [number, number] | undefined => b.length ? [Math.round(Math.max(...b.map((x) => x.x + x.w)) - Math.min(...b.map((x) => x.x))), Math.round(Math.max(long, Math.max(...b.map((x) => x.y + x.h)) - Math.min(...b.map((x) => x.y))))] : undefined;
 export const wantsDark = (ask: string) => /\bdark\b/i.test(ask) && !/\blight\b/i.test(ask);
@@ -39,10 +47,10 @@ const PAGES: Record<string, (w: number, h: number) => number[][]> = {
 };
 
 /** The likely shape of a request, in the middle of a stage of this size, with the measures of the kit. */
-export function guess(ask: string, width: number, height: number): Bone[] {
-  const whole = kindOf(ask) in PAGES && screenFor(ask) === "web" && width > 760 ? PAGES[kindOf(ask)](width, height) : undefined;
+export function guess(ask: string, width: number, height: number, place?: Place): Bone[] {
+  const whole = kindOf(ask) in PAGES && screenFor(ask) === "web" && place !== "phone" && width > 760 ? PAGES[kindOf(ask)](width, height) : undefined;
   if (whole) return whole.map(([x, y, w, h, r = 6]) => ({ x, y, w, h, r }));
-  const kind = kindOf(ask), held = screenFor(ask) === "phone", full = Math.min(held ? 392 : kind === "table" ? 600 : 440, held ? width : width - 48), pad = 20, inner = full - 2 * pad, out: Bone[] = [];
+  const kind = kindOf(ask), held = !isPage(ask, place) && screenFor(ask) !== "part", full = Math.min(held ? 392 : kind === "table" ? 600 : 440, held ? width : width - 48), pad = 20, inner = full - 2 * pad, out: Bone[] = [];
   let y = held ? 270 : pad;
   const put = (x: number, w: number, h: number, r = 5, dy = 0) => out.push({ x: pad + x * inner, y: y + dy, w: w * inner, h, r });
   const down = (h: number, gap = 16) => { y += h + gap; };
@@ -65,6 +73,10 @@ export function guess(ask: string, width: number, height: number): Bone[] {
     list() { title(0.36); [0.4, 0.32, 0.46, 0.36].forEach(row); },
     card() { title(); put(0, 0.92, 10); down(10, 12); put(0, 0.7, 10); down(10, 22); button(); },
   } as Record<string, () => void>)[{ split: "login", landing: "card", board: "chart" }[kind] ?? kind]();
+  if (held && place === "web" && width >= 800) { // the photo is the left half, the parts are the right one
+    const w = Math.min(960, width - 64), h = 600, x0 = (width - w) / 2, y0 = (height - h) / 2, up = Math.max(36, (h - (y - 270)) / 2) - 270;
+    return [{ x: x0, y: y0, w, h, r: 28, card: wantsDark(ask) ? "#161616" : "#ffffff", line: true }, { x: x0, y: y0, w: w / 2, h, r: 28 }, ...out.filter((b) => b.y + b.h + up < h - 20).map((b) => ({ ...b, x: x0 + w / 2 + 36 + (b.x - pad) * (w / 2 - 72) / inner, y: b.y + y0 + up, w: b.w * (w / 2 - 72) / inner }))];
+  }
   if (held) { // a photo on top, the parts under it
     const h = Math.min(Math.max(y + 8, 480), height - 48), x0 = (width - full) / 2, y0 = (height - h) / 2, r = 32;
     return [{ x: x0, y: y0, w: full, h, r, card: wantsDark(ask) ? "#161616" : "#ffffff", line: true }, { x: x0, y: y0, w: full, h: 236, r }, ...out.filter((b) => b.y + b.h < h - 20).map((b) => ({ ...b, x: b.x + x0, y: b.y + y0 }))];

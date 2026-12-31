@@ -5,12 +5,12 @@ import type { ChatMessage, ToolSource } from "@tensorpass/aiconnect";
 import { builtInFailureMessages, failureText } from "@tensorpass/aiconnect-react";
 import { bare, CAREFUL, cardsFor, kindNames, mend, patch, PLAIN, SECOND_LOOK, remixAsk, sofar, startAsk, startFor, systemFor, unknown, withKit, written } from "./rules";
 import { backdrop, check, groundOf, isDark, screenOf, split, type Version } from "./frame";
-import { screenFor, type Screen } from "./sketch";
+import { isPage, kindOf, screenFor, type Place, type Screen } from "./sketch";
 
 export type Piece = { id: string; title: string; purpose: string; files: { name: string; text: string }[]; shadcn: string[] };
 export type Step = { doing: string; done: string; detail?: string; state: "run" | "ok" | "fix" };
 export type Turn = { ask: string; shown?: number; steps: Step[]; answer: string; version?: number; at: number; took?: number; state: "run" | "done" | "stopped" | "failed"; problem?: string };
-export type Chat = { id: string; title: string; at: number; remix?: string; messages: ChatMessage[]; turns: Turn[]; versions: Version[] };
+export type Chat = { id: string; title: string; at: number; remix?: string; place?: Place; messages: ChatMessage[]; turns: Turn[]; versions: Version[] };
 
 const KEY = "juno-chat:";
 const chats = new Map<string, Chat>(), runs = new Map<string, AbortController>(), drafts = new Map<string, Version>(), listeners = new Set<() => void>();
@@ -86,8 +86,8 @@ function remember(c: Chat, t: Turn) {
   c.messages.push({ role: "user", content: t.ask }, { role: "assistant", content: v ? `(I showed "${v.name}".) ${t.answer}` : "(Stopped before anything was shown.)" });
 }
 
-export function create(remix?: string): Chat {
-  return { id: crypto.randomUUID().slice(0, 8), title: "", at: Date.now(), remix, messages: [], turns: [], versions: [] };
+export function create(remix?: string, place?: Place): Chat {
+  return { id: crypto.randomUUID().slice(0, 8), title: "", at: Date.now(), remix, place, messages: [], turns: [], versions: [] };
 }
 
 /** `shown` is the version the visitor was looking at when they asked. */
@@ -108,9 +108,12 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
   const before = old ?? c.versions.at(-1), code = before && (before.kit ? bare(before.html) : before.html);
   const question = remixed ? remixAsk(remixed.title, codeOf(remixed), text)
     : before ? `${text}\n\n(${old ? "I am looking at an earlier version and want the change made to that one. This is it:" : "This is the whole component as it is now:"})\n${code}` : text;
-  const frame = c.versions.length ? undefined : /web|tablet/.test(screenFor(text)) ? "window" : "part", start = kit && frame ? startFor(text, frame, careful) : undefined;
+  const frame = c.versions.length ? undefined : isPage(text, c.place) ? "window" : "part", start = kit && frame ? startFor(text, frame, careful) : undefined;
+  const where = c.place === "web" ? "on a wide screen and a phone" : "on a phone";
   const again = c.versions.length > 0, live = !!kit && !!frame && !start;
-  const dress = (own: string): Pick<Version, "html" | "background" | "screen" | "kit"> => ({ kit: true, html: withKit(own), background: groundOf(own), screen: !/\bwindow\b/.test(split(own).html.match(/<[a-z][^>]*>/i)?.[0] ?? "") ? "part" : screenFor(text) === "tablet" ? "tablet" : "web" });
+  const rootOf = (own: string) => split(own).html.match(/<[a-z][^>]*>/i)?.[0] ?? "";
+  const dress = (own: string): Pick<Version, "html" | "background" | "screen" | "kit"> => { const root = rootOf(own), wide = c.place === "web" && /\bc phone\b/.test(root); // the same component, which the kit lays out in two halves where there is room
+    return { kit: true, html: withKit(wide ? own.replace(/(class="[^"]*\bc phone)(?! web\b)/, "$1 web") : own), background: groundOf(own), screen: wide ? "web" : !/\bwindow\b/.test(root) ? "part" : screenFor(text) === "tablet" ? "tablet" : "web" }; };
   if (start) drafts.set(c.id, { name: "", ...dress(start.html) }); // only its shape is seen, until theirs is there
   const draw = () => remixed ? now(`Rebuilding ${remixed.title} your way`, `Rebuilt ${remixed.title} your way`) : again ? now("Making your change", "Made your change") : now("Drawing it", "Drew it");
 
@@ -130,24 +133,24 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
       if (!own.trim()) throw new Error("html is empty.");
       source = own; if (!tries) said = String(args.answer ?? "").trim(); // the ones after a repair only say what was wrong
       if (own.length > 60000) throw new Error("html is over 60,000 characters. Make the component smaller.");
-      const root = split(own).html.match(/<[a-z][^>]*>/i)?.[0] ?? "", asked = backdrop(args.background);
+      const root = rootOf(own), asked = backdrop(args.background);
       const made: Pick<Version, "html" | "background" | "screen" | "kit"> = kit ? dress(own)
         : { html: own, background: /\bdark\b/.test(root) && !asked.includes("gradient") && !isDark(asked) ? "#0f0f0f" : asked, screen: ["part", "web", "tablet", "phone"].includes(String(args.screen)) ? args.screen as Screen : c.versions.length ? screenOf(c.versions.at(-1)!) : screenFor(text) };
-      if (kit && !turned && !c.versions.length && (made.screen === "part") === /web|tablet/.test(screenFor(text))) { turned = true; throw new Error(made.screen === "part" ? `They asked for a page. Build it again with the root "c window".` : `They asked for one component, not a page. Build only that, with the root "c part" or "c phone".`); }
+      if (kit && !turned && frame && (frame === "window") !== /\bwindow\b/.test(root)) { turned = true; throw new Error(frame === "window" ? `They asked for a page. Build it again with the root "c window".` : `They asked for one component, not a page. Build only that, with the root "c part" or "c phone".`); }
       const v: Version = { name: String(args.name || "Your component").slice(0, 48), ...made, next: Array.isArray(args.next) ? args.next.filter((x) => typeof x === "string" && x.trim()).map((x) => (x as string).trim().replace(/\.$/, "")) : [] };
-      drafts.set(c.id, v); end(); now("Trying it on a phone and pressing every button", "Tried it on a phone");
+      drafts.set(c.id, v); end(); now(`Trying it ${where} and pressing every button`, `Tried it ${where}`);
       const r = await check(v, signal); signal.throwIfAborted(); tries++;
       if (kit) r.problems.unshift(...unknown(own).map((fix) => ({ plain: "a photo or an icon that does not exist", fix })), ...(/\bc (phone|window|part)\b/.test(root) ? [] : [{ plain: "a missing frame", fix: 'The root needs the class "c phone", "c window" or "c part".' }]));
       const left = start?.gone.filter((w) => own.includes(w)) ?? []; if (left.length) r.problems.unshift({ plain: "words of the piece it started from", fix: `Still there from the piece: ${left.join(", ")}. Put something of their own in each place.` });
       const found = r.problems.map((p) => p.fix).join("\n- "), same = found === last; last = found;
       if (!found && careful && !looked) {
-        looked = true; waiting = v; end("Tried it on a phone and pressed every button"); now("Looking at it once more with fresh eyes", "Looked at it once more with fresh eyes");
+        looked = true; waiting = v; end(`Tried it ${where} and pressed every button`); now("Looking at it once more with fresh eyes", "Looked at it once more with fresh eyes");
         return SECOND_LOOK;
       }
       const close = tries > 1 && r.problems.every((p) => p.plain === "uneven spacing"); // distances are worth one more round, not a long wait
       if (!found || same || close || tries >= 5) {
         publish(v);
-        end(found ? "Tried it on a phone" : r.pressed ? `Tried it on a phone and pressed ${r.pressed === 1 ? "the button" : `all ${r.pressed} buttons`}` : "Tried it on a phone", found ? `Still there: ${r.problems.map((p) => p.plain).join(", ")}` : undefined, found ? "fix" : "ok");
+        end(found ? `Tried it ${where}` : r.pressed ? `Tried it ${where} and pressed ${r.pressed === 1 ? "the button" : `all ${r.pressed} buttons`}` : `Tried it ${where}`, found ? `Still there: ${r.problems.map((p) => p.plain).join(", ")}` : undefined, found ? "fix" : "ok");
         if (found && !close) said = `${said || `${v.name} is here.`} Not right yet: ${[...new Set(r.problems.map((p) => p.plain))].join(", ")}.`;
         enough.abort(); // its sentence came with the component, so nobody waits for one more answer
         return "Shown to the visitor.";
@@ -165,7 +168,7 @@ export async function ask(c: Chat, text: string, careful: boolean, shown?: numbe
   const either = AbortSignal.any([signal, enough.signal]);
   const stopped = new Promise<never>((_, no) => either.addEventListener("abort", () => no(either.reason))); // so Stop does not wait for the wallet
   try {
-    const talk: ChatMessage[] = [{ role: "system", content: (kit ? systemFor(kinds, frame, live) : PLAIN) + (careful ? CAREFUL : "") }, ...asked], added: ChatMessage[] = [];
+    const talk: ChatMessage[] = [{ role: "system", content: (kit ? systemFor(kinds, frame === "part" && c.place === "web" && /price|table|chart/.test(kindOf(text)) ? "wide" : frame, live, frame === "window" || /\bc window\b/.test(code ?? "") ? undefined : c.place) : PLAIN) + (careful ? CAREFUL : "") }, ...asked], added: ChatMessage[] = [];
     for (let round = 0; round < 6; round++) {
       added.push(...await Promise.race([stopped, runConversation({ session, signal: either, tools, maxSteps: 14, messages: [...talk, ...added],
         onText(d) { if (either.aborted) return; if (t.version !== undefined) drop(); if (!live) { t.answer += d; return bump(); } wrote += d; const { html, said: words } = written(wrote); if (html) follow(); if (words !== t.answer) { t.answer = words; bump(); } },

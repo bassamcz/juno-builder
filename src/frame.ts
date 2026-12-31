@@ -165,6 +165,8 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown,
       else if (any && !whole && !cut && !(made() && el.matches(".cover")) && !el.matches(".count:not(.on)")) out.set("none " + called(el), ["an empty spot where text should be", `${called(el)} holds "${any.slice(0, 30)}" but none of it can be seen: it is moved out of its box or see through. Text must be visible once the motion has ended.`]);
     }
     const all = nodes(document.body).filter((n) => vis(n.parentElement!));
+    for (const n of all) { const t = n.data.trim(), rows = new Set(lines(n).map((r) => Math.round(r.top))).size; if (rows > 2 && t.length / rows < 5) out.set("thin " + t, ["a column that is too narrow", `"${t.slice(0, 30)}" is broken into ${rows} lines, a few letters each. Its column has no room: make the other columns narrower or leave one out.`]); }
+    if (made()) for (const b of document.querySelectorAll(".btn")) { const up = b.parentElement!, s = getComputedStyle(up), by = b.getBoundingClientRect().right - up.getBoundingClientRect().right + parseFloat(s.paddingRight); if (vis(b) && by > 3 && !/absolute|fixed/.test(getComputedStyle(b).position)) out.set("out " + called(b), ["a button wider than its place", `${called(b)} sticks ${Math.round(by)} px out of the box it is in. Give it fewer words.`]); }
     all.slice(1).forEach((n, i) => {
       const p = all[i], a = lines(p).at(-1), b = lines(n)[0]; if (!a || !b || /\s$/.test(p.data) || !/^[a-z]{3}/i.test(n.data) || !/[a-z\d]$/i.test(p.data)) return;
       const gap = b.left - a.right, size = (t: Text) => parseFloat(getComputedStyle(t.parentElement!).fontSize);
@@ -316,7 +318,7 @@ export const live = (v: Version, token = "", press = false) => [...lent].reduce(
 
 /** Runs the component at phone size, presses everything and says what is wrong. A page is also seen at the size it is made for. */
 export async function check(v: Version, signal: AbortSignal): Promise<Report> {
-  const screen = screenOf(v), [phone, wide] = await Promise.all([run(v, signal, SIZES.phone), v.kit && !/\bwindow\b/.test(bareRoot(v.html)) ? run(v, signal, [760, 900]) : (screen === "web" || screen === "tablet") && run(v, signal, SIZES[screen])]); // the phone also as people see it here, standing on its ground
+  const screen = screenOf(v), [phone, wide] = await Promise.all([run(v, signal, SIZES.phone), v.kit && screen === "part" ? run(v, signal, [760, 900]) : (screen === "web" || screen === "tablet") && run(v, signal, SIZES[screen])]); // the phone also as people see it here, standing on its ground
   if (wide) phone.problems.push(...wide.problems.filter((l) => !phone.problems.some((p) => p.plain === l.plain)));
   return phone;
 }

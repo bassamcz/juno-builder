@@ -11,7 +11,7 @@ import "./app.css";
 import { IDEAS, PROMISES, REMIX_IDEAS, VERBS, type Idea } from "./rules";
 import { fonts, around, page, screenOf, split, type Version } from "./frame";
 import { Fit, Stage, windowOf, type Size } from "./stage";
-import { extent, measure, screenFor, type Screen } from "./sketch";
+import { extent, measure, named, opensOn, type Place, type Screen } from "./sketch";
 import * as store from "./store";
 import { Television } from "./tv";
 import type { Chat, Piece, Step, Turn } from "./store";
@@ -30,10 +30,13 @@ const drafts = new Map<string, string>(Object.entries(JSON.parse(sessionStorage[
 const HINTS = ["A checkout form for a flower shop", "A chart of rain this week", "A player for a cat radio station"];
 const keepDraft = (at: string, v: string) => { drafts.set(at, v); sessionStorage["juno-drafts"] = JSON.stringify(Object.fromEntries(drafts)); };
 
+const placeNow = (): Place => localStorage["juno-place"] === "phone" ? "phone" : "web";
+
 function Composer({ at, big, hint, ideas, busy, onStop, send }: { at: string; big?: boolean; hint: string; ideas?: Idea[]; busy?: boolean; onStop?: () => void; send: (text: string) => void }) {
   const [text, setText] = useState(drafts.get(at) ?? ""), [careful, setCareful] = useState(localStorage["juno-careful"] === "1");
   const field = useRef<HTMLTextAreaElement>(null);
-  const put = (v: string) => { setText(v); keepDraft(at, v); };
+  const [place, setPlace] = useState(placeNow), choose = (p: Place) => { setPlace(p); localStorage["juno-place"] = p; };
+  const put = (v: string) => { const said = named(v); if (big && said && said !== named(text)) choose(said); setText(v); keepDraft(at, v); }; // "for iPhone" turns the switch
   useLayoutEffect(() => { const f = field.current!; f.style.height = "0"; f.style.height = Math.min(f.scrollHeight, 220) + "px"; }, [text]);
   useEffect(() => { if (matchMedia("(pointer:fine)").matches) field.current!.focus({ preventScroll: true }); }, [at]);
   useEffect(() => { const clear = () => setText(drafts.get(at) ?? ""); addEventListener("juno-sent", clear); return () => removeEventListener("juno-sent", clear); }, [at]);
@@ -61,6 +64,7 @@ function Composer({ at, big, hint, ideas, busy, onStop, send }: { at: string; bi
           <button type="button" className="pill" aria-label="Think longer" aria-pressed={careful} onClick={() => { setCareful(!careful); localStorage["juno-careful"] = careful ? "" : "1"; }}><Brain /><span>Think longer</span></button>
         </Tip>
         <i />
+        {big && <div className="switch" role="group" aria-label="Made for">{(["web", "phone"] as const).map((p) => <button key={p} type="button" aria-pressed={p === place} onClick={() => choose(p)}>{p === "web" ? "Web" : "Phone"}</button>)}</div>}
         {busy ? <Tip text="Stop"><button type="button" className="round" aria-label="Stop" onClick={onStop}><Square className="solid" /></button></Tip>
           : <button className="round" aria-label="Send" disabled={!text.trim()}><ArrowUp /></button>}
       </div>
@@ -192,9 +196,10 @@ function Switch({ view, set, off }: { view: View; set: (v: View) => void; off: b
 
 const SCREENS: [Screen, string][] = [["part", "Component"], ["web", "Web"], ["tablet", "Tablet"], ["phone", "Phone"]];
 /** What it is made for, which the visitor can change to see it somewhere else. */
-function Screens({ at, natural, set, size }: { at: Screen; natural: Screen; set: (s: Screen) => void; size: Size }) {
-  return <div className="screens"><div className="switch" role="group" aria-label="Screen">
-    {SCREENS.filter(([s]) => s !== "part" || natural === "part").map(([s, label]) => <button key={s} aria-pressed={s === at} onClick={() => set(s)}>{label}</button>)}</div>
+function Screens({ at, natural, place, set, size }: { at: Screen; natural: Screen; place?: Place; set: (s: Screen) => void; size: Size }) {
+  const shown = SCREENS.filter(([s]) => s === "part" ? natural === "part" : !place || s === "phone" || natural !== "part"); // around a small one the web is only more background
+  return <div className="screens">{place !== "phone" && <div className="switch" role="group" aria-label="Screen">
+    {shown.map(([s, label]) => <button key={s} aria-pressed={s === at} onClick={() => set(s)}>{label}</button>)}</div>}
     <span>{size[0]} × {size[1]}</span></div>;
 }
 
@@ -209,7 +214,7 @@ function Workspace({ chat, piece, send }: { chat?: Chat; piece?: Piece; send: (t
   const files = piece ? piece.files : version ? filesOf(version) : [], name = piece?.title ?? version?.name ?? "";
   const from = piece ?? store.pieces.find((p) => p.id === chat?.remix);
   const drawing = busy && turn!.version === undefined, step = turn?.steps.at(-1);
-  const seen = (drawing && store.draft(chat!.id)) || version, natural = seen ? screenOf(seen) : chat && !from && screenFor(turn?.ask ?? "") !== "phone" ? screenFor(turn?.ask ?? "") : "part";
+  const seen = (drawing && store.draft(chat!.id)) || version, natural = seen ? screenOf(seen) : chat && !from ? opensOn(turn?.ask ?? "", chat.place) : "part";
   const [pick, setPick] = useState<Screen | null>(null), [own, setOwn] = useState<Size>(), screen = pick ?? natural, size = windowOf(screen, own);
   useEffect(() => setPick(null), [natural]);
   return <div className="work" data-view={view}>
@@ -221,13 +226,13 @@ function Workspace({ chat, piece, send }: { chat?: Chat; piece?: Piece; send: (t
         hint={count ? "Ask for a change" : from ? "What should change?" : "Describe a component"} ideas={piece ? REMIX_IDEAS : busy ? undefined : fitting(version?.next)} /></div>
     </section>
     <section className="card result" aria-label="Component">
-      <div className="bar"><Switch view={view} set={setView} off={!files.length} />{view !== "code" && <Screens at={screen} natural={natural} set={setPick} size={screen === "part" && own ? own : size} />}<h2><span data-twice={name === (from ?? chat)?.title}>{name}</span>{count > 1 && !piece && <small>Version {shown + 1} of {count}</small>}</h2>
+      <div className="bar"><Switch view={view} set={setView} off={!files.length} />{view !== "code" && <Screens at={screen} natural={natural} place={chat?.place} set={setPick} size={screen === "part" && own ? own : size} />}<h2><span data-twice={name === (from ?? chat)?.title}>{name}</span>{count > 1 && !piece && <small>Version {shown + 1} of {count}</small>}</h2>
         {files.length > 0 && <div className="take">
           <CopyButton label="Copy for your AI" tip="The code with a note that tells your coding AI to add it to your project" text={forAi(name, files, piece?.shadcn.length ? ` It uses these shadcn/ui components: ${piece.shadcn.join(", ")}.` : "")} />
           <CopyButton main label="Copy code" tip={piece ? "All its files" : "HTML, CSS and JS in one file that runs on its own"} text={piece ? store.codeOf(piece) : page(version!)} /></div>}
       </div>
       <div className="body"><div className="see" hidden={view === "code"}>{piece ? <Fit size={size} screen={screen} moved={pick !== null}><iframe className="fresh" title={piece.title} src={`pieces/${piece.id}.html?Theme=light`} onLoad={(e) => { const f = e.currentTarget, doc = f.contentDocument!; doc.head.append(Object.assign(document.createElement("style"), { textContent: "html{scrollbar-width:none}" })); setTimeout(() => { setOwn(extent(measure(doc), doc.body.scrollHeight > f.clientHeight ? doc.body.scrollHeight : 0)); f.classList.remove("fresh"); }, 200); }} /></Fit>
-        : <Stage key={chat!.id} version={seen} size={size} screen={screen} moved={pick !== null} onOwn={setOwn} busy={drawing} ask={turn?.ask ?? ""} like={from && `pieces/${from.id}.html?Theme=light`} caption={step?.state === "run" ? step.doing : ""} />}</div>
+        : <Stage key={chat!.id} version={seen} size={size} screen={screen} moved={pick !== null} onOwn={setOwn} busy={drawing} ask={turn?.ask ?? ""} place={chat!.place} like={from && `pieces/${from.id}.html?Theme=light`} caption={step?.state === "run" ? step.doing : ""} />}</div>
         {view === "code" && files.length > 0 && <Code key={name + shown} files={files} />}</div>
     </section>
   </div>;
@@ -274,7 +279,7 @@ function App() {
 
   const start = ({ text, at }: Pending) => {
     hold(null);
-    const c = (at.startsWith("c/") && store.getChat(at.slice(2))) || store.create(at.startsWith("p/") ? at.slice(2) : undefined);
+    const c = (at.startsWith("c/") && store.getChat(at.slice(2))) || (at.startsWith("p/") ? store.create(at.slice(2)) : store.create(undefined, placeNow()));
     keepDraft(at.startsWith("c/") ? c.id : at, "");
     void store.ask(c, text, localStorage["juno-careful"] === "1", at.startsWith("c/") ? (Workspace as any).shown : undefined);
     dispatchEvent(new Event("juno-sent"));

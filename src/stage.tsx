@@ -1,7 +1,7 @@
 // The stage: while the AI works it holds the shape of what is being built, and the finished component takes that place.
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { isDark, live, type Version } from "./frame";
-import { extent, guess, measure, SIZES, wantsDark, type Bone, type Screen } from "./sketch";
+import { extent, guess, measure, SIZES, wantsDark, type Bone, type Place, type Screen } from "./sketch";
 
 const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
 const HUES = [[255, 150, 110], [245, 128, 190], [150, 130, 255], [96, 170, 255], [96, 214, 180]];
@@ -79,9 +79,9 @@ export function Fit({ size: [w, h], screen, moved, children, at }: FitProps) {
   return <div className="fit" data-moved={moved} ref={ref}>{children}</div>;
 }
 
-type Props = { version?: Version; busy: boolean; caption: string; ask: string; like?: string; size: Size; screen: Screen; moved: boolean; onOwn: (own: Size) => void };
+type Props = { version?: Version; busy: boolean; caption: string; ask: string; place?: Place; like?: string; size: Size; screen: Screen; moved: boolean; onOwn: (own: Size) => void };
 /** `version` may be a draft while busy: its shape is shown at once, itself only when it is finished. `like` is the page of the piece being remixed. */
-export function Stage({ version, busy, caption, ask, like, size, screen, moved, onOwn }: Props) {
+export function Stage({ version, busy, caption, ask, place, like, size, screen, moved, onOwn }: Props) {
   const box = useRef<HTMLDivElement>(null), at = useRef<{ frame?: HTMLIFrameElement; shown?: Version; ready?: boolean; sized?: boolean; token?: string; bones?: ReturnType<typeof skeleton> }>({}).current;
   const latest = useRef({ version, busy }); latest.current = { version, busy };
 
@@ -115,7 +115,7 @@ export function Stage({ version, busy, caption, ask, like, size, screen, moved, 
   const shape = () => { // before there is a draft: the piece being remixed, or a guess
     if (!at.bones || at.bones.leaving() || at.shown) return;
     const doc = at.ready ? at.frame?.contentDocument : undefined;
-    at.bones.aim(doc ? measure(doc) : guess(ask, box.current!.clientWidth, box.current!.clientHeight), !doc && wantsDark(ask));
+    at.bones.aim(doc ? measure(doc) : guess(ask, box.current!.clientWidth, box.current!.clientHeight, place), !doc && wantsDark(ask));
   };
   useEffect(() => { const t = setTimeout(shape, 60); return () => clearTimeout(t); }, [size[0], size[1]]);
 
