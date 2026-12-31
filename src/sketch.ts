@@ -78,6 +78,8 @@ export function measure(doc: Document): Bone[] {
   const win = doc.defaultView!, out: Bone[] = [];
   const add = (r: DOMRect, round: number, more = {}) => { if (out.length < 90 && r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < win.innerHeight) out.push({ x: r.left, y: r.top, w: r.width, h: r.height, r: Math.min(round, r.width / 2, r.height / 2), ...more }); };
   const clear = (c: string) => c === "transparent" || /[,/]\s*0(\.0+)?\)$/.test(c);
+  /** A photo is often square itself and gets its corners from the box around it. */
+  const clipped = (e: Element, r: DOMRect): number => { const p = e.parentElement, b = p?.getBoundingClientRect(); if (!p || !b || Math.abs(b.left - r.left) + Math.abs(b.top - r.top) + Math.abs(b.right - r.right) > 4) return 0; const s = win.getComputedStyle(p); return (s.overflow !== "visible" && parseFloat(s.borderTopLeftRadius)) || clipped(p, r); };
   const walk = (el: Element) => {
     for (const n of el.childNodes) {
       if (n.nodeType === 3 && n.textContent!.trim()) {
@@ -88,7 +90,7 @@ export function measure(doc: Document): Bone[] {
       const e = n as HTMLElement; if (/^(script|style|template|option)$/i.test(e.tagName) || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const s = win.getComputedStyle(e), r = e.getBoundingClientRect(), round = /%/.test(s.borderTopLeftRadius) ? 999 : parseFloat(s.borderTopLeftRadius) || 0;
       const line = parseFloat(s.borderTopWidth) > 0 && parseFloat(s.borderLeftWidth) > 0 && !clear(s.borderTopColor), painted = !clear(s.backgroundColor) || s.backgroundImage !== "none";
-      if (/^(svg|canvas|img|video)$/i.test(e.tagName)) { add(r, round || (e.tagName === "svg" && Math.abs(r.width - r.height) < 4 ? 999 : 0)); continue; }
+      if (/^(svg|canvas|img|video)$/i.test(e.tagName)) { add(r, round || clipped(e, r) || (e.tagName === "svg" && Math.abs(r.width - r.height) < 4 ? 999 : 0)); continue; }
       if (s.backgroundImage !== "none" && r.width * r.height > 40000 && !e.querySelector("input,button")) { add(r, round); continue; }
       if (e.getAttribute("role") === "img") { add(new DOMRect(r.left, r.top + r.height * 0.14, r.width, r.height * 0.72), 9); continue; }
       if (e.matches("input,select,textarea,progress,[role=switch]") || (painted && (e.matches("button,a,[role=button]") || !e.childNodes.length))) { add(r, round); continue; }
