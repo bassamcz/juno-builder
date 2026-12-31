@@ -301,7 +301,10 @@ function App() {
   };
   useEffect(() => { if (waiting.current && answeringState(state)) start(waiting.current); }, [state]);
   const was = useRef(false);
-  useLayoutEffect(() => { if (document.querySelector(".aic-choice-tag")) document.querySelector<HTMLElement>(".aic-choice-more[aria-expanded=false]")?.click(); }, [isPickerOpen, state.status]); // every AI at once: the library starts with four and has no setting for it
+  useLayoutEffect(() => { // every AI at once, also on the way back from "How it works": the library starts with a few and has no setting for it
+    const all = () => document.querySelector<HTMLElement>(".aic-choice-more[aria-expanded=false]")?.click(), seen = new MutationObserver(all);
+    if (isPickerOpen) { all(); seen.observe(document.getElementById("app")!, { childList: true, subtree: true }); } return () => seen.disconnect();
+  }, [isPickerOpen]);
   useEffect(() => { if (was.current && !isPickerOpen && !/^(connecting|signingIn|connected)$/.test(client.state.status)) hold(null); was.current = isPickerOpen; }, [isPickerOpen]);
   useLayoutEffect(() => { scrollTo(0, 0); document.title = home ? "Juno: build a component with your own AI" : `${chat?.title ?? piece?.title} | Juno`; }, [hash, chat?.title, piece]);
 
@@ -312,7 +315,7 @@ function App() {
   </Tooltip.Provider>;
 }
 
-const WORDS = { ...builtInWebMessages.en, connect: { ...builtInWebMessages.en.connect, continueWith: "{account}", withApp: "the TensorPass app", byExtension: "Needs extension", byApp: "Needs the app" } };
+const WORDS = { ...builtInWebMessages.en, connect: { ...builtInWebMessages.en.connect, continueWith: "{account}", withApp: "the TensorPass app", byExtension: "Ext", byApp: "App" } };
 function Root() {
   useSyncExternalStore(store.subscribe, store.snapshot);
   return <AiConnectProvider client={store.client} webMessages={WORDS}><App /></AiConnectProvider>;
