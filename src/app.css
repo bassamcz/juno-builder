@@ -75,7 +75,7 @@ nav.in{max-width:1288px;margin:0 auto;padding:0 24px}#app nav.in :is(.logo,.line
 #app .ideas button:is(:hover,:focus-visible){background:var(--hover)}
 
 /* the work view */
-.work{display:grid;grid-template-columns:408px minmax(0,1fr);gap:6px;height:calc(100dvh - 68px);margin:0 12px;padding:6px;background:var(--tray);border:1px solid var(--tray-line);border-radius:18px}
+.work{display:grid;grid-template-columns:408px minmax(0,1fr);gap:6px;height:calc(var(--vh,100dvh) - 68px);margin:0 12px;padding:6px;background:var(--tray);border:1px solid var(--tray-line);border-radius:18px}
 .side,.result{display:flex;flex-direction:column;min-width:0;min-height:0}
 .log{flex:1;min-height:0;overflow-y:auto;padding:16px 16px 8px;overscroll-behavior:contain}
 .foot{padding:8px}
@@ -191,5 +191,6 @@ body:has(.home){background:linear-gradient(var(--page),var(--page)) #1f4a78} /* 
 .side .foot{padding:6px 10px 10px}.side .ideas[data-off=true]{display:none}.side .pill[aria-pressed] span{display:inline}
 .files .line{width:44px;padding:0;flex:none}.files .line span{display:none}}
 @media(max-width:385px){.big .pill:first-child .lucide-sparkles{display:none}.big .switch button{padding:0 9px}}
+@media(pointer:coarse){#app :is(.ask textarea,.find input){font-size:16px}} /* under 16px an iPhone zooms in on the field */
 @media(max-width:1020px) and (max-height:480px){.work .side>.bar,.work .side .ideas{display:none}.work{margin-bottom:0;height:calc(var(--vh,100dvh) - 58px)}} /* a phone on its side: the box and the last words come first */
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.verb{color:var(--ink);background:none}}

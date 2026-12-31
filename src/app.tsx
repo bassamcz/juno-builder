@@ -221,7 +221,7 @@ function Workspace({ chat, piece, send }: { chat?: Chat; piece?: Piece; send: (t
   useEffect(() => setPick(null), [natural]);
   useEffect(() => { // an iPhone lays its keyboard over the page: the work view ends above it, so the tabs and the last words stay in sight
     const v = visualViewport, root = document.documentElement.style; if (!v) return;
-    const fit = () => { const typing = document.activeElement?.matches(".side textarea") && v.scale < 1.05 && v.height < document.documentElement.clientHeight - 120; if (typing) { root.setProperty("--vh", `${v.height}px`); scrollTo(0, 0); } else root.removeProperty("--vh"); };
+    const fit = () => { const typing = document.activeElement?.matches(".side textarea") && v.scale < 1.05 && v.height > 300 && v.height < document.documentElement.clientHeight - 120; if (typing) { root.setProperty("--vh", `${v.height}px`); scrollTo(0, 0); } else root.removeProperty("--vh"); };
     v.addEventListener("resize", fit); v.addEventListener("scroll", fit);
     return () => { v.removeEventListener("resize", fit); v.removeEventListener("scroll", fit); root.removeProperty("--vh"); };
   }, []);
