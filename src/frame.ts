@@ -38,7 +38,7 @@ export function split(whole: string) {
 }
 
 const FONTS = new URL("fonts/", location.href).href, FACES: [string, string, string, RegExp | null][] = [["Geist", "geist-latin-wght-normal", "100 900", null], ["Geist Mono", "geist-mono-latin-wght-normal", "100 900", /"Geist Mono"/],
-  ["Instrument Serif", "instrument-serif-latin-400-normal", "400", /class="c [^"]*\bcalm\b/], ["Bricolage Grotesque", "bricolage-grotesque-latin", "200 800", /class="c [^"]*\bfun\b/], ["Oswald", "oswald-latin", "200 700", /class="c [^"]*\bfast\b/]]; // the last three only with the word of feeling on the root
+  ["Instrument Serif", "instrument-serif-latin-400-normal", "400", /class="c [^"]*\bcalm\b|class="lead"/], ["Bricolage Grotesque", "bricolage-grotesque-latin", "200 800", /class="c [^"]*\bfun\b/], ["Oswald", "oswald-latin", "200 700", /class="c [^"]*\bfast\b/]]; // the last three only with the word of feeling on the root
 const face = (html: string) => FACES.filter(([, , , when]) => !when || when.test(html)).map(([n, f, w]) => `@font-face{font-family:"${n}";src:url("${FONTS}${f}.woff2") format("woff2");font-weight:${w};font-display:swap}`).join("\n");
 // The frame counts as another site, and not every server lends its fonts to one, so the frame gets them written into the page.
 const lent = new Map<string, string>();
