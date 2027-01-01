@@ -91,7 +91,10 @@ function watch(token: string, press: boolean, measure: (d: Document) => unknown,
   Object.defineProperty(SVGElement.prototype, "hidden", { configurable: true, get() { return this.hasAttribute("hidden"); },
     set(v) { this.toggleAttribute("hidden", Boolean(v)); add("two icons showing at once", "svg.hidden does nothing in browsers, because SVG has no hidden property. Switch the icon with a class or an aria attribute on its button."); } });
   if (!press) { // on the page: says where its parts are, so the shape on the stage can match
-    const tell = () => { const long = document.documentElement.scrollHeight; parent.postMessage({ juno: token, bones: measure(document), long: long > innerHeight ? long : 0 }, "*"); };
+    const tell = () => { // measured where everything stands once it has come in, before anything is painted
+      const moving = document.getAnimations().map((a) => ({ a, at: a.currentTime, end: Number(a.effect?.getComputedTiming().endTime) })).filter((m) => m.a.playState === "running" && Number.isFinite(m.end));
+      moving.forEach((m) => { m.a.currentTime = m.end - 0.01; }); const long = document.documentElement.scrollHeight, bones = measure(document); moving.forEach((m) => { m.a.currentTime = m.at; });
+      parent.postMessage({ juno: token, bones, long: long > innerHeight ? long : 0 }, "*"); };
     addEventListener("resize", () => tell());
     addEventListener("load", () => setTimeout(tell, 60));
     addEventListener("message", (e) => { if (e.source === parent && e.data?.juno === token && e.data.ask === "bones") tell(); });

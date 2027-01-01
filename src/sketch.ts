@@ -102,6 +102,7 @@ export function measure(doc: Document): Bone[] {
       const e = n as HTMLElement; if (/^(script|style|template|option)$/i.test(e.tagName) || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const s = win.getComputedStyle(e), r = e.getBoundingClientRect(), round = /%/.test(s.borderTopLeftRadius) ? 999 : parseFloat(s.borderTopLeftRadius) || 0;
       const line = parseFloat(s.borderTopWidth) > 0 && parseFloat(s.borderLeftWidth) > 0 && !clear(s.borderTopColor), painted = !clear(s.backgroundColor) || s.backgroundImage !== "none";
+      if (e.tagName === "IMG" && e.nextElementSibling && r.width * r.height > 0.6 * win.innerWidth * win.innerHeight) { add(r, round || clipped(e, r), { card: "#d0d0ce" }); continue; } // words lie on it, so they stay visible
       if (/^(svg|canvas|img|video)$/i.test(e.tagName)) { add(r, round || clipped(e, r) || (e.tagName === "svg" && Math.abs(r.width - r.height) < 4 ? 999 : 0)); continue; }
       if (s.backgroundImage !== "none" && r.width * r.height > 40000 && !e.querySelector("input,button")) { add(r, round); continue; }
       if (e.getAttribute("role") === "img") { add(new DOMRect(r.left, r.top + r.height * 0.14, r.width, r.height * 0.72), 9); continue; }
